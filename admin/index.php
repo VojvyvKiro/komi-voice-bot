@@ -3,6 +3,7 @@
  * Админка: список записей + модерация
  */
 require_once __DIR__ . '/_init.php';
+require_once __DIR__ . '/_ui_text.php';
 
 // ── Действия (POST) ─────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -47,21 +48,21 @@ foreach ($stats as $st) $cnt[$st['status']] = (int)$st['c'];
 $cntAll = array_sum($cnt);
 
 $statusLabels = [
-    'uploaded' => 'Видлалӧм вылӧ',
-    'approved' => 'Лӧсялӧ',
-    'rejected' => 'Оз лӧсяв',
+    'uploaded' => ui_text('Видлалӧм вылӧ'),
+    'approved' => ui_text('Лӧсялӧ'),
+    'rejected' => ui_text('Оз лӧсяв'),
 ];
 $genderLabels = [
-    'male' => 'Ай',
-    'female' => 'Ань',
-    'other' => 'Мӧд',
-    'undeclared' => 'Абу индӧма',
+    'male' => ui_text('Ай'),
+    'female' => ui_text('Ань'),
+    'other' => ui_text('Мӧд'),
+    'undeclared' => ui_text('Абу индӧма'),
 ];
 $dialectLabels = [
-    'сысольский' => 'Сыктывса',
-    'ижемский' => 'Изьваса',
-    'верхневычегодский' => 'Вылыс эжваса',
-    'другой' => 'Мӧд',
+    'сысольский' => ui_text('Сыктывса'),
+    'ижемский' => ui_text('Изьваса'),
+    'верхневычегодский' => ui_text('Вылыс эжваса'),
+    'другой' => ui_text('Мӧд'),
 ];
 
 ?>
@@ -69,7 +70,7 @@ $dialectLabels = [
 <html lang="kv">
 <head>
 <meta charset="utf-8">
-<title>FU-Lab — аудиоюӧръяс видлалӧм</title>
+<title><?=e(ui_text('FU-Lab — аудиоюӧръяс видлалӧм'))?></title>
 <style>
   body { font-family: -apple-system, 'Segoe UI', sans-serif; margin: 24px; background: #f6f7f9; color: #1d2733; }
   h1 { font-size: 20px; }
@@ -99,29 +100,27 @@ $dialectLabels = [
 </style>
 </head>
 <body>
-<h1>Аудиоюӧръяс видлалӧм</h1>
+<h1><?=e(ui_text('Аудиоюӧръяс видлалӧм'))?></h1>
 <p>
-  Став аудиоюӧрыс: <b><?= $cntAll ?></b> —
-  Видлалӧм вылӧ: <b><?= $cnt['uploaded'] ?? 0 ?></b>,
-  Лӧсяланаӧсь: <b><?= $cnt['approved'] ?? 0 ?></b>,
-  Оз лӧсявны: <b><?= $cnt['rejected'] ?? 0 ?></b>
+  <?=e(ui_text('Став аудиоюӧрыс:'))?> <b><?= $cntAll ?></b> — <?=e(ui_text('Видлалӧм вылӧ:'))?> <b><?= $cnt['uploaded'] ?? 0 ?></b>, <?=e(ui_text('Лӧсяланаӧсь:'))?> <b><?= $cnt['approved'] ?? 0 ?></b>, <?=e(ui_text('Оз лӧсявны:'))?> <b><?= $cnt['rejected'] ?? 0 ?></b>
 </p>
 
 <div class="tabs">
-  <a href="phrases.php">Сёрникузяяс</a>
-  <a class="<?= $onlyStatus === 'uploaded' ? 'active' : '' ?>" href="?status=uploaded">Видлалӧм вылӧ</a>
-  <a class="<?= $onlyStatus === 'approved' ? 'active' : '' ?>" href="?status=approved">Лӧсяланаӧсь</a>
-  <a class="<?= $onlyStatus === 'rejected' ? 'active' : '' ?>" href="?status=rejected">Оз лӧсявны</a>
-  <a class="<?= $onlyStatus === 'all' ? 'active' : '' ?>" href="?status=all">Ставыс</a>
-  <a href="export.php">Сӧвтны CSV файл</a>
+  <a href="interface.php?section=index">Интерфейс вежны</a>
+  <a href="phrases.php"><?=e(ui_text('Сёрникузяяс'))?></a>
+  <a class="<?= $onlyStatus === 'uploaded' ? 'active' : '' ?>" href="?status=uploaded"><?=e(ui_text('Видлалӧм вылӧ'))?></a>
+  <a class="<?= $onlyStatus === 'approved' ? 'active' : '' ?>" href="?status=approved"><?=e(ui_text('Лӧсяланаӧсь'))?></a>
+  <a class="<?= $onlyStatus === 'rejected' ? 'active' : '' ?>" href="?status=rejected"><?=e(ui_text('Оз лӧсявны'))?></a>
+  <a class="<?= $onlyStatus === 'all' ? 'active' : '' ?>" href="?status=all"><?=e(ui_text('Ставыс'))?></a>
+  <a href="export.php"><?=e(ui_text('Сӧвтны CSV файл'))?></a>
 </div>
 
 <table>
   <tr>
-    <th>ID</th><th>Аудио</th><th>Сёрникузя</th><th>Лыддьысь</th><th>Чужан район / сёрнисикас</th><th>Видлалӧм</th><th>Кад</th><th>Вӧчӧмъяс</th>
+    <th>ID</th><th><?=e(ui_text('Аудио'))?></th><th><?=e(ui_text('Сёрникузя'))?></th><th><?=e(ui_text('Лыддьысь'))?></th><th><?=e(ui_text('Чужан район / сёрнисикас'))?></th><th><?=e(ui_text('Видлалӧм'))?></th><th><?=e(ui_text('Кад'))?></th><th><?=e(ui_text('Вӧчӧмъяс'))?></th>
   </tr>
 <?php if (!$rows): ?>
-  <tr><td colspan="8">Аудиоюӧръяс абуӧсь.</td></tr>
+  <tr><td colspan="8"><?=e(ui_text('Аудиоюӧръяс абуӧсь.'))?></td></tr>
 <?php endif; ?>
 <?php foreach ($rows as $r): ?>
   <?php $recordingText = $r['transcript'] ?? $r['phrase_text']; ?>
@@ -129,29 +128,29 @@ $dialectLabels = [
     <td><?= (int)$r['id'] ?></td>
     <td>
       <audio controls preload="none" src="audio.php?f=<?= rawurlencode($r['file']) ?>"></audio>
-      <div style="font-size:11px;color:#888"><?= e($r['file']) ?> (<?= (float)$r['duration'] ?> сек.)</div>
+      <div style="font-size:11px;color:#888"><?= e($r['file']) ?> (<?= (float)$r['duration'] ?> <?=e(ui_text('сек.'))?>)</div>
     </td>
     <td style="max-width:320px">
       <details class="edit-text">
-        <summary title="Личкы, медым вежны гижӧдсӧ"><?= e($recordingText) ?></summary>
+        <summary title="<?=e(ui_text('Личкы, медым вежны гижӧдсӧ'))?>"><?= e($recordingText) ?></summary>
         <form method="post" action="index.php">
           <input type="hidden" name="csrf" value="<?= e($adminCsrf) ?>">
           <input type="hidden" name="recording_id" value="<?= (int)$r['id'] ?>">
           <input type="hidden" name="return_status" value="<?= e($onlyStatus) ?>">
           <input type="hidden" name="text_version" value="<?= e(hash('sha256', $recordingText)) ?>">
-          <label for="transcript-<?= (int)$r['id'] ?>">Аудиоюӧрлӧн текст</label>
+          <label for="transcript-<?= (int)$r['id'] ?>"><?=e(ui_text('Аудиоюӧрлӧн текст'))?></label>
           <textarea id="transcript-<?= (int)$r['id'] ?>" name="transcript" rows="4" required><?= e($recordingText) ?></textarea>
-          <button class="btn save" name="action" value="save_transcript">Видзны</button>
-          <button class="btn" type="button" onclick="this.form.reset(); this.closest('details').open = false;">Дугдыны</button>
+          <button class="btn save" name="action" value="save_transcript"><?=e(ui_text('Видзны'))?></button>
+          <button class="btn" type="button" onclick="this.form.reset(); this.closest('details').open = false;"><?=e(ui_text('Бӧр'))?></button>
           <span role="alert"></span>
         </form>
       </details>
-      <small class="original-text" <?= $recordingText === $r['phrase_text'] ? 'hidden' : '' ?>>Медводдза текст: <?= e($r['phrase_text']) ?></small>
+      <small class="original-text" <?= $recordingText === $r['phrase_text'] ? 'hidden' : '' ?>><?=e(ui_text('Медводдза текст:'))?> <?= e($r['phrase_text']) ?></small>
     </td>
     <td>
       vk <?= (int)$r['vk_id'] ?><br>
-      <?= e($genderLabels[$r['gender']] ?? $r['gender']) ?>, <?= $r['age'] !== null ? (int)$r['age'] . ' арӧс' : '—' ?>
-      <?= ((int)$r['consent'] === 1) ? '' : '<br><b style="color:#b02a37">Лэдзӧм абу!</b>' ?>
+      <?= e($genderLabels[$r['gender']] ?? $r['gender']) ?>, <?= $r['age'] !== null ? (int)$r['age'] . ' ' . e(ui_text('арӧс')) : '—' ?>
+      <?= ((int)$r['consent'] === 1) ? '' : '<br><b style="color:#b02a37">'.e(ui_text('Лэдзӧм абу!')).'</b>' ?>
     </td>
     <td><?= e($r['region'] ?? '—') ?><br><small><?= e($dialectLabels[$r['dialect'] ?? ''] ?? (string)$r['dialect']) ?></small></td>
     <td><span class="badge <?= e($r['status']) ?>"><?= e($statusLabels[$r['status']] ?? $r['status']) ?></span></td>
@@ -161,8 +160,8 @@ $dialectLabels = [
           <input type="hidden" name="csrf" value="<?= e($adminCsrf) ?>">
           <input type="hidden" name="recording_id" value="<?= (int)$r['id'] ?>">
           <input type="hidden" name="return_status" value="<?= e($onlyStatus) ?>">
-          <button class="btn ok" name="action" value="approve">Лӧсялӧ</button>
-          <button class="btn rej" name="action" value="reject">Оз лӧсяв</button>
+          <button class="btn ok" name="action" value="approve"><?=e(ui_text('Лӧсялӧ'))?></button>
+          <button class="btn rej" name="action" value="reject"><?=e(ui_text('Оз лӧсяв'))?></button>
         </form>
 
     </td>
@@ -170,6 +169,9 @@ $dialectLabels = [
 <?php endforeach; ?>
 </table>
 <script>
+const uiOverrides = <?=json_encode((object)ui_overrides(), JSON_HEX_TAG|JSON_INVALID_UTF8_SUBSTITUTE)?>;
+const uiText = text => uiOverrides[text] ?? text;
+
 document.querySelectorAll('.edit-text').forEach(editor => {
   editor.addEventListener('toggle', () => {
     if (editor.open) editor.querySelector('textarea').focus({preventScroll: true});
@@ -202,8 +204,8 @@ document.querySelectorAll('.edit-text').forEach(editor => {
       window.scrollBy(0, row.getBoundingClientRect().top - top);
     } catch (err) {
       error.textContent = err.message === '409'
-        ? 'Гижӧдыс вежсьӧма нин. Копируй ассьыд гижӧдтӧ да выльысь восьты лист боксӧ.'
-        : 'Гижӧдыс эз видзсьы. Видлы нӧшта ӧтчыд.';
+        ? uiText('Гижӧдыс вежсьӧма нин. Копируй ассьыд гижӧдтӧ да выльысь восьты лист боксӧ.')
+        : uiText('Гижӧдыс эз видзсьы. Видлы нӧшта ӧтчыд.');
     } finally {
       input.readOnly = false;
       buttons.forEach(button => button.disabled = false);
@@ -213,4 +215,3 @@ document.querySelectorAll('.edit-text').forEach(editor => {
 </script>
 </body>
 </html>
-

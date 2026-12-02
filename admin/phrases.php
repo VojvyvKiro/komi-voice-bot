@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/_init.php';
+require_once __DIR__ . '/_ui_text.php';
 require_once __DIR__ . '/_phrases.php';
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -20,7 +21,7 @@ try {
                     $f=$_FILES['chunk']??[];
                     if (($f['error']??-1)!==UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name']??'') || ($f['size']??0)>PHRASE_IMPORT_CHUNK) throw new InvalidArgumentException('Эз артмы босьтны файллысь юкӧнсӧ. Ысты нӧшта ӧтчыд.');
                     $bytes=file_get_contents($f['tmp_name']);
-                    if ($bytes===false) throw new RuntimeException('Эз артмы лыддьыны файллысь юкӧнсӧ.');
+                    if ($bytes===false) throw new RuntimeException(ui_text('Эз артмы лыддьыны файллысь юкӧнсӧ.'));
                     pi_upload($id,$owner,(int)($_POST['offset']??-1),$bytes); break;
                 case 'scan': pi_scan($id,$owner); break;
                 case 'begin': pi_begin($id,$owner); break;
@@ -45,7 +46,7 @@ try {
         echo json_encode(['ok'=>true,'job'=>pi_status((string)($_GET['job']??''),$owner)],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR); exit;
     }
 } catch (Throwable $e) {
-    $error=$e instanceof InvalidArgumentException?$e->getMessage():'Эз артмы. Восьты листбоксӧ выльысь да видзӧдлы нӧшта ӧтчыд. Оз кӧ отсав — юӧрт администраторлы.';
+    $error=$e instanceof InvalidArgumentException?ui_text($e->getMessage()):ui_text('Эз артмы. Восьты листбоксӧ выльысь да видзӧдлы нӧшта ӧтчыд. Оз кӧ отсав — юӧрт администраторлы.');
     if (!$e instanceof InvalidArgumentException) error_log('Phrase panel: '.$e->getMessage());
     if (isset($_GET['api'])) {
         if (http_response_code()<400) http_response_code($e instanceof InvalidArgumentException?400:500);
@@ -72,69 +73,72 @@ try {
     error_log('Phrase panel initialization: '.$e->getMessage());
     http_response_code(503); exit('Сёрникузяяслы юкӧныс на абу дась. Юӧрт администраторлы.');
 }
-$stateLabels=['uploading'=>'Файл сӧвтӧм','scanning'=>'Видлалӧм','ready'=>'Содтӧм вылӧ дась','committing'=>'Содтӧм','done'=>'Дась','cancelled'=>'Дугӧдӧма'];
+$stateLabels=['uploading'=>ui_text('Файл сӧвтӧм'),'scanning'=>ui_text('Видлалӧм'),'ready'=>ui_text('Содтӧм вылӧ дась'),'committing'=>ui_text('Содтӧм'),'done'=>ui_text('Дась'),'cancelled'=>ui_text('Дугӧдӧма')];
 ?>
 <!doctype html><html lang="kv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FU-Lab — Сёрникузяяс</title>
+<title><?=e(ui_text('FU-Lab — Сёрникузяяс'))?></title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#243246;font:16px/1.5 system-ui,sans-serif}main{max-width:1120px;margin:32px auto;padding:0 20px}h1{margin:8px 0}h2{font-size:21px;margin-top:0}a{color:#245a9b}nav{display:flex;gap:22px;margin:16px 0 24px}.card{background:white;border:1px solid #dbe2eb;border-radius:12px;padding:24px;margin:18px 0}.muted,small{color:#627186}label{display:block;margin:14px 0 5px}input,textarea,select{font:inherit;border:1px solid #b9c5d4;border-radius:6px;padding:10px;max-width:100%}input[type=text],textarea{width:100%}textarea{min-height:130px}button,.button{display:inline-block;font:inherit;background:#235b9b;color:white;padding:9px 17px;border:0;border-radius:6px;cursor:pointer;text-decoration:none}button:disabled{opacity:.5;cursor:wait}.secondary{background:#e8edf4;color:#243246}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.error{background:#ffe9e7;color:#942522;padding:12px;border-radius:6px}.notice{background:#e5f2e9;padding:12px;border-radius:6px}progress{width:100%;height:20px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:12px 8px;border-bottom:1px solid #e1e6ed;text-align:left;vertical-align:top}td.text{min-width:230px;overflow-wrap:anywhere}details{margin:12px 0}.scroll{overflow:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere}#sample{padding-left:25px}#sample li{margin:10px 0;overflow-wrap:anywhere}.stats{white-space:pre-line}#job{scroll-margin-top:20px}.status{font-size:13px;padding:2px 7px;border-radius:4px;background:#eef2f7}@media(max-width:650px){main{padding:0 12px;margin:16px auto}.card{padding:16px}}
 .file-picker{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.file-picker label{margin:0;cursor:pointer}.file-input{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}.file-input:focus-visible+label{outline:3px solid #82aadd;outline-offset:3px}#fileName{overflow-wrap:anywhere}
 </style></head><body><main>
-<div class="muted">FU-Lab</div><h1>Сёрникузяяс</h1>
-<nav><a href="index.php">Аудиоюӧръяс</a><strong>Сёрникузяяс</strong></nav>
+<div class="muted">FU-Lab</div><h1><?=e(ui_text('Сёрникузяяс'))?></h1>
+<nav><a href="index.php"><?=e(ui_text('Аудиоюӧръяс'))?></a><strong><?=e(ui_text('Сёрникузяяс'))?></strong> <a href="interface.php?section=phrases">Интерфейс вежны</a></nav>
 <?php if($error):?><p class="error"><?=e($error)?></p><?php endif?>
-<?php if(isset($_GET['saved'])):?><p class="notice">Видзӧма.</p><?php endif?>
-<section class="card"><h2>Сӧвтны файл</h2>
+<?php if(isset($_GET['saved'])):?><p class="notice"><?=e(ui_text('Видзӧма.'))?></p><?php endif?>
+<section class="card"><h2><?=e(ui_text('Сӧвтны файл'))?></h2>
 
-<form id="uploadForm"><p id="fileHelp">TXT-файл · 128 МиБ-ӧдз</p><div class="file-picker"><input class="file-input" id="file" type="file" accept=".txt,text/plain" aria-describedby="fileHelp fileName"><label class="button secondary" for="file">Бӧрйыны файл</label><span id="fileName" class="muted" aria-live="polite">Файл абу бӧрйӧма</span></div>
-<label for="source">Ӧшмӧс</label><input id="source" type="text" maxlength="100" placeholder="Гижӧдлӧн либӧ чукӧрлӧн ним">
-<div class="actions"><button id="uploadButton">Сӧвтны</button></div></form>
-<noscript><p class="error">Файл сӧвтӧм вылӧ колӧ JavaScript. Улысас позьӧ содтыны да вежны торъя сёрникузяяс.</p></noscript>
+<form id="uploadForm"><p id="fileHelp"><?=e(ui_text('TXT-файл · 128 МиБ-ӧдз'))?></p><div class="file-picker"><input class="file-input" id="file" type="file" accept=".txt,text/plain" aria-describedby="fileHelp fileName"><label class="button secondary" for="file"><?=e(ui_text('Бӧрйыны файл'))?></label><span id="fileName" class="muted" aria-live="polite"><?=e(ui_text('Файл абу бӧрйӧма'))?></span></div>
+<label for="source"><?=e(ui_text('Ӧшмӧс'))?></label><input id="source" type="text" maxlength="100" placeholder="<?=e(ui_text('Гижӧдлӧн либӧ чукӧрлӧн ним'))?>">
+<div class="actions"><button id="uploadButton"><?=e(ui_text('Сӧвтны'))?></button></div></form>
+<noscript><p class="error"><?=e(ui_text('Файл сӧвтӧм вылӧ колӧ JavaScript. Улысас позьӧ содтыны да вежны торъя сёрникузяяс.'))?></p></noscript>
 </section>
 <section class="card" id="job" hidden><h2 id="jobTitle"></h2><p id="jobState"></p><progress id="progress" max="100" value="0"></progress><p class="stats" id="counts"></p>
 <p id="jobError" class="error" hidden></p><ul id="issues"></ul><ol id="sample"></ol>
-<p id="commitNote" hidden>Содтӧма лоӧны сӧмын выль, ӧшыбкатӧм сёрникузяяс. Ӧткодь сёрникузяяс оз содтысьны выльысь. Дугӧдан кӧ, содтӧм сёрникузяясыс кольччасны базаын.</p>
-<div class="actions"><button id="confirm" hidden>Содтыны ботӧ</button><button id="resume" class="secondary" hidden>Водзӧ</button><button id="pause" class="secondary" hidden>Сувтӧдны</button><button id="cancel" class="secondary" hidden>Дугӧдны</button></div>
-<p class="muted">Видлалігӧн да содтігӧн эн пӧд листбоксӧ. Пӧдан кӧ, бӧрын позьӧ водзӧ мунны сӧвтӧм файлъяс лыддьӧгысь. Файлыс эз кӧ сӧвтсьы помӧдз, бӧрйы сійӧ жӧ TXT-файлсӧ выльысь.</p></section>
-<section class="card"><h2>Сӧвтӧм файлъяс</h2><div class="scroll"><table><thead><tr><th>Файл</th><th>Вӧчӧм</th><th>Содтӧма</th><th>Кад</th><th></th></tr></thead><tbody>
-<?php foreach($jobs as $j):?><tr><td><?=e($j['filename'])?></td><td><?=e($stateLabels[$j['state']]??$j['state'])?></td><td><?=(int)$j['added']?></td><td><?=e($j['created_at'])?></td><td><button class="secondary openJob" data-job="<?=e($j['id'])?>">Восьтыны</button></td></tr><?php endforeach?>
-<?php if(!$jobs):?><tr><td colspan="5">Сӧвтӧм файлъяс абуӧсь на.</td></tr><?php endif?></tbody></table></div></section>
-<section class="card"><h2><?=$edit?'Вежны сёрникузя · № '.(int)$edit['id']:'Содтыны торъя сёрникузя'?></h2>
-<p class="muted">Текст вежигӧн артмӧ выль сёрникузя. Важсӧ ботыс оз нин сет лыддьыны, но сылӧн текстыс да аудиоюӧръясыс видзсьӧны. Ӧні кӧ морт лыддьӧ сёрникузясӧ, видччысь, кор сійӧ помалас гижӧмсӧ либӧ помасьӧ виччысян кадыс.</p>
+<p id="commitNote" hidden><?=e(ui_text('Содтӧма лоӧны сӧмын выль, ӧшыбкатӧм сёрникузяяс. Ӧткодь сёрникузяяс оз содтысьны выльысь. Дугӧдан кӧ, содтӧм сёрникузяясыс кольччасны базаын.'))?></p>
+<div class="actions"><button id="confirm" hidden><?=e(ui_text('Содтыны ботӧ'))?></button><button id="resume" class="secondary" hidden><?=e(ui_text('Водзӧ'))?></button><button id="pause" class="secondary" hidden><?=e(ui_text('Сувтӧдны'))?></button><button id="cancel" class="secondary" hidden><?=e(ui_text('Дугӧдны'))?></button></div>
+<p class="muted"><?=e(ui_text('Видлалігӧн да содтігӧн эн пӧд листбоксӧ. Пӧдан кӧ, бӧрын позьӧ водзӧ мунны сӧвтӧм файлъяс лыддьӧгысь. Файлыс эз кӧ сӧвтсьы помӧдз, бӧрйы сійӧ жӧ TXT-файлсӧ выльысь.'))?></p></section>
+<section class="card"><h2><?=e(ui_text('Сӧвтӧм файлъяс'))?></h2><div class="scroll"><table><thead><tr><th><?=e(ui_text('Файл'))?></th><th><?=e(ui_text('Вӧчӧм'))?></th><th><?=e(ui_text('Содтӧма'))?></th><th><?=e(ui_text('Кад'))?></th><th></th></tr></thead><tbody>
+<?php foreach($jobs as $j):?><tr><td><?=e($j['filename'])?></td><td><?=e($stateLabels[$j['state']]??$j['state'])?></td><td><?=(int)$j['added']?></td><td><?=e($j['created_at'])?></td><td><button class="secondary openJob" data-job="<?=e($j['id'])?>"><?=e(ui_text('Восьтыны'))?></button></td></tr><?php endforeach?>
+<?php if(!$jobs):?><tr><td colspan="5"><?=e(ui_text('Сӧвтӧм файлъяс абуӧсь на.'))?></td></tr><?php endif?></tbody></table></div></section>
+<section class="card"><h2><?=e($edit ? ui_text('Вежны сёрникузя').' · № '.(int)$edit['id'] : ui_text('Содтыны торъя сёрникузя'))?></h2>
+<p class="muted"><?=e(ui_text('Текст вежигӧн артмӧ выль сёрникузя. Важсӧ ботыс оз нин сет лыддьыны, но сылӧн текстыс да аудиоюӧръясыс видзсьӧны. Ӧні кӧ морт лыддьӧ сёрникузясӧ, видччысь, кор сійӧ помалас гижӧмсӧ либӧ помасьӧ виччысян кадыс.'))?></p>
 <form method="post"><input type="hidden" name="csrf" value="<?=e($adminCsrf)?>"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?=(int)($edit['id']??0)?>"><input type="hidden" name="revision" value="<?=e($edit?pi_revision($edit):'')?>">
-<label for="phrase">Сёрникузя</label><textarea id="phrase" name="text" maxlength="3000" required><?=e($edit['text']??'')?></textarea>
-<label for="phraseSource">Ӧшмӧс</label><input id="phraseSource" name="source" type="text" maxlength="100" value="<?=e($edit['source']??'')?>">
-<div class="actions"><button>Содтыны</button><?php if($edit):?><a class="button secondary" href="phrases.php">Выль сёрникузя</a><?php endif?></div></form>
-<?php if($edit):?><form method="post" class="actions"><input type="hidden" name="csrf" value="<?=e($adminCsrf)?>"><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?=(int)$edit['id']?>"><input type="hidden" name="revision" value="<?=e(pi_revision($edit))?>"><input type="hidden" name="enable" value="<?=$edit['required_times']>0?'0':'1'?>"><button class="secondary"><?=$edit['required_times']>0?'Дугӧдны сетӧм':'Заводитны сетны'?></button><span class="muted">Кымын аудиоюӧр колӧ: <?=(int)$edit['required_times']?>. Аудиоюӧръяс оз чышкысьны.</span></form><?php endif?>
+<label for="phrase"><?=e(ui_text('Сёрникузя'))?></label><textarea id="phrase" name="text" maxlength="3000" required><?=e($edit['text']??'')?></textarea>
+<label for="phraseSource"><?=e(ui_text('Ӧшмӧс'))?></label><input id="phraseSource" name="source" type="text" maxlength="100" value="<?=e($edit['source']??'')?>">
+<div class="actions"><button><?=e(ui_text('Содтыны'))?></button><?php if($edit):?><a class="button secondary" href="phrases.php"><?=e(ui_text('Выль сёрникузя'))?></a><?php endif?></div></form>
+<?php if($edit):?><form method="post" class="actions"><input type="hidden" name="csrf" value="<?=e($adminCsrf)?>"><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?=(int)$edit['id']?>"><input type="hidden" name="revision" value="<?=e(pi_revision($edit))?>"><input type="hidden" name="enable" value="<?=$edit['required_times']>0?'0':'1'?>"><button class="secondary"><?=e(ui_text($edit['required_times']>0?'Дугӧдны сетӧм':'Заводитны сетны'))?></button><span class="muted"><?=e(ui_text('Кымын аудиоюӧр колӧ:'))?> <?=(int)$edit['required_times']?>. <?=e(ui_text('Аудиоюӧръяс оз чышкысьны.'))?></span></form><?php endif?>
 </section>
-<section class="card"><h2>Сёрникузяяс</h2><form method="get"><label for="search">Корсьны текст серти либӧ ӧшмӧс серти</label><input id="search" name="q" type="text" value="<?=e($q)?>" maxlength="200"><div class="actions"><select name="filter"><option value="all">Ставыс</option><option value="active" <?=$filter==='active'?'selected':''?>>Сетсьӧны лыддьыны</option><option value="disabled" <?=$filter==='disabled'?'selected':''?>>Оз сетсьыны лыддьыны</option></select><button>Корсьны</button></div></form>
-<div class="scroll"><table><thead><tr><th>ID</th><th>Сёрникузя</th><th>Ӧшмӧс</th><th>Колӧ / гижӧма</th><th></th></tr></thead><tbody>
-<?php foreach($rows as $r):?><tr><td><?=(int)$r['id']?></td><td class="text"><?=e($r['text'])?><?php if($r['reserved']):?><br><span class="status">Ӧні сетӧма лыддьыны</span><?php endif?></td><td><?=e($r['source']??'')?></td><td><?=(int)$r['required_times']?> / <?=(int)$r['recordings']?></td><td><a href="?edit=<?=(int)$r['id']?>">Вежны</a></td></tr><?php endforeach?>
-<?php if(!$rows):?><tr><td colspan="5">Нинӧм абу аддзӧма.</td></tr><?php endif?></tbody></table></div>
-<p class="muted">Тані 50 сёрникузяӧдз. «Гижӧма» лыдӧ пырӧны став аудиоюӧръясыс: лӧсяланаӧсь, видлалӧм вылӧ да оз лӧсявны.</p>
-<?php if($more):?><a class="button secondary" href="?<?=e(http_build_query(['q'=>$q,'filter'=>$filter,'after'=>end($rows)['id']]))?>">Водзӧ →</a><?php endif?></section>
+<section class="card"><h2><?=e(ui_text('Сёрникузяяс'))?></h2><form method="get"><label for="search"><?=e(ui_text('Корсьны текст серти либӧ ӧшмӧс серти'))?></label><input id="search" name="q" type="text" value="<?=e($q)?>" maxlength="200"><div class="actions"><select name="filter"><option value="all"><?=e(ui_text('Ставыс'))?></option><option value="active" <?=$filter==='active'?'selected':''?>><?=e(ui_text('Сетсьӧны лыддьыны'))?></option><option value="disabled" <?=$filter==='disabled'?'selected':''?>><?=e(ui_text('Оз сетсьыны лыддьыны'))?></option></select><button><?=e(ui_text('Корсьны'))?></button></div></form>
+<div class="scroll"><table><thead><tr><th>ID</th><th><?=e(ui_text('Сёрникузя'))?></th><th><?=e(ui_text('Ӧшмӧс'))?></th><th><?=e(ui_text('Колӧ / гижӧма'))?></th><th></th></tr></thead><tbody>
+<?php foreach($rows as $r):?><tr><td><?=(int)$r['id']?></td><td class="text"><?=e($r['text'])?><?php if($r['reserved']):?><br><span class="status"><?=e(ui_text('Ӧні сетӧма лыддьыны'))?></span><?php endif?></td><td><?=e($r['source']??'')?></td><td><?=(int)$r['required_times']?> / <?=(int)$r['recordings']?></td><td><a href="?edit=<?=(int)$r['id']?>"><?=e(ui_text('Вежны'))?></a></td></tr><?php endforeach?>
+<?php if(!$rows):?><tr><td colspan="5"><?=e(ui_text('Нинӧм абу аддзӧма.'))?></td></tr><?php endif?></tbody></table></div>
+<p class="muted"><?=e(ui_text('Тані 50 сёрникузяӧдз. «Гижӧма» лыдӧ пырӧны став аудиоюӧръясыс: лӧсяланаӧсь, видлалӧм вылӧ да оз лӧсявны.'))?></p>
+<?php if($more):?><a class="button secondary" href="?<?=e(http_build_query(['q'=>$q,'filter'=>$filter,'after'=>end($rows)['id']]))?>"><?=e(ui_text('Водзӧ →'))?></a><?php endif?></section>
 </main><script>
+const uiOverrides = <?=json_encode((object)ui_overrides(), JSON_HEX_TAG|JSON_INVALID_UTF8_SUBSTITUTE)?>;
+const uiText = text => uiOverrides[text] ?? text;
+
 'use strict';
 const csrf=<?=json_encode($adminCsrf)?>;
-const labels=<?=json_encode($stateLabels,JSON_UNESCAPED_UNICODE)?>;
+const labels=<?=json_encode($stateLabels,JSON_HEX_TAG|JSON_UNESCAPED_UNICODE)?>;
 let current=null,busy=false,paused=false;
 const el=id=>document.getElementById(id);
-el('file').addEventListener('change',()=>{el('fileName').textContent=el('file').files[0]?.name||'Файл абу бӧрйӧма';});
+el('file').addEventListener('change',()=>{el('fileName').textContent=el('file').files[0]?.name||uiText('Файл абу бӧрйӧма');});
 async function api(action,extra={},chunk=null){
  const data=new FormData();data.set('csrf',csrf);data.set('action',action);
  for(const [k,v] of Object.entries(extra))data.set(k,String(v));
  if(chunk)data.set('chunk',chunk,'chunk.bin');
  const response=await fetch('phrases.php?api=1',{method:'POST',body:data,credentials:'same-origin'});
- let result;try{result=await response.json()}catch(e){throw Error('Серверлӧн вочакывыс абу лӧсялана. Восьты листбоксӧ выльысь да мун водзӧ сӧвтӧм файлъяс лыддьӧгысь.')}
- if(!response.ok||!result.ok)throw Error(result.error||'Юалӧмын ӧшыбка');return result.job;
+ let result;try{result=await response.json()}catch(e){throw Error(uiText('Серверлӧн вочакывыс абу лӧсялана. Восьты листбоксӧ выльысь да мун водзӧ сӧвтӧм файлъяс лыддьӧгысь.'))}
+ if(!response.ok||!result.ok)throw Error(result.error||uiText('Юалӧмын ӧшыбка'));return result.job;
 }
 function render(j){
  current=j;el('job').hidden=false;el('jobTitle').textContent=j.filename;el('jobState').textContent=labels[j.state]||j.state;
  const count=Number(j.unique_count),done=Number(j.added)+Number(j.commit_skipped);
  el('progress').value=j.state==='uploading'?100*Number(j.uploaded_bytes)/Number(j.total_bytes):j.state==='scanning'?100*Number(j.scan_offset)/Number(j.total_bytes):j.state==='committing'?100*done/Math.max(1,count):100;
- el('counts').textContent=`Визьяс: ${j.lines} · тырлытӧмӧсь: ${j.blanks} · ӧшыбкаясӧн: ${j.invalid}\nӦткодь визьяс: ${j.duplicates} · эм нин базаын: ${j.existing_count}\nТоръя, ӧшыбкатӧм: ${j.unique_count} · выль сёрникузяяс: ${Math.max(0,count-Number(j.existing_count))}\nСодтӧма: ${j.added} · абу содтӧма: ${j.commit_skipped}`;
- el('issues').replaceChildren();for(const issue of j.issues||[]){let li=document.createElement('li');li.textContent=`Визь ${issue.line}: ${issue.reason}`;el('issues').append(li)}
- el('sample').replaceChildren();for(const r of j.sample||[]){let li=document.createElement('li');li.textContent=r.text+(r.existing_id?' — эм нин базаын':'');el('sample').append(li)}
+ el('counts').textContent=`${uiText('Визьяс')}: ${j.lines} · ${uiText('тырлытӧмӧсь')}: ${j.blanks} · ${uiText('ӧшыбкаясӧн')}: ${j.invalid}\n${uiText('Ӧткодь визьяс')}: ${j.duplicates} · ${uiText('эм нин базаын')}: ${j.existing_count}\n${uiText('Торъя, ӧшыбкатӧм')}: ${j.unique_count} · ${uiText('выль сёрникузяяс')}: ${Math.max(0,count-Number(j.existing_count))}\n${uiText('Содтӧма')}: ${j.added} · ${uiText('абу содтӧма')}: ${j.commit_skipped}`;
+ el('issues').replaceChildren();for(const issue of j.issues||[]){let li=document.createElement('li');li.textContent=`${uiText('Визь')} ${issue.line}: ${uiText(issue.reason)}`;el('issues').append(li)}
+ el('sample').replaceChildren();for(const r of j.sample||[]){let li=document.createElement('li');li.textContent=r.text+(r.existing_id?' — ' + uiText('эм нин базаын'):'');el('sample').append(li)}
  el('commitNote').hidden=j.state!=='ready';el('confirm').hidden=j.state!=='ready';
  el('resume').hidden=!['uploading','scanning','committing'].includes(j.state);
  el('cancel').hidden=['done','cancelled'].includes(j.state);
@@ -148,7 +152,7 @@ async function work(){
  }
 }
 async function upload(file){
- if(!file||file.name!==current.filename||file.size!==Number(current.total_bytes))throw Error('Бӧрйы сійӧ жӧ TXT-файлсӧ: нимыс да ыдждаыс мед лоӧны ӧткодьӧсь.');
+ if(!file||file.name!==current.filename||file.size!==Number(current.total_bytes))throw Error(uiText('Бӧрйы сійӧ жӧ TXT-файлсӧ: нимыс да ыдждаыс мед лоӧны ӧткодьӧсь.'));
  // Resume replays prior chunks too: the server verifies their bytes, not just a filename.
  for(let offset=0;!paused&&offset<file.size;offset+=524288){
    render(await api('upload',{job:current.id,offset},file.slice(offset,offset+524288)));
@@ -156,17 +160,17 @@ async function upload(file){
  await work();
 }
 el('uploadForm').addEventListener('submit',event=>{event.preventDefault();run(async()=>{
- const file=el('file').files[0];if(!file)throw Error('Бӧрйы TXT-файл.');
- if(file.size>134217728)throw Error('Файлыс 128 МиБ-ысь ыджыдджык. Юк сійӧс юкӧнъяс вылӧ.');
+ const file=el('file').files[0];if(!file)throw Error(uiText('Бӧрйы TXT-файл.'));
+ if(file.size>134217728)throw Error(uiText('Файлыс 128 МиБ-ысь ыджыдджык. Юк сійӧс юкӧнъяс вылӧ.'));
  render(await api('create',{name:file.name,size:file.size,source:el('source').value}));
  el('job').scrollIntoView({behavior:'smooth'});await upload(file);
 })});
-el('pause').onclick=()=>{paused=true;el('pause').disabled=true;el('jobState').textContent='Сувтӧдӧма лоӧ тайӧ юкӧн бӧрын';};
+el('pause').onclick=()=>{paused=true;el('pause').disabled=true;el('jobState').textContent=uiText('Сувтӧдӧма лоӧ тайӧ юкӧн бӧрын');};
 el('confirm').onclick=()=>run(async()=>{render(await api('begin',{job:current.id}));await work()});
 el('resume').onclick=()=>run(async()=>{if(current.state==='uploading')await upload(el('file').files[0]);else await work()});
-el('cancel').onclick=()=>run(async()=>{if(confirm('Дугӧдны сӧвтӧмсӧ? Содтӧм сёрникузяясыс кольччасны базаын.'))render(await api('cancel',{job:current.id}))});
+el('cancel').onclick=()=>run(async()=>{if(confirm(uiText('Дугӧдны сӧвтӧмсӧ? Содтӧм сёрникузяясыс кольччасны базаын.')))render(await api('cancel',{job:current.id}))});
 document.querySelectorAll('.openJob').forEach(b=>b.onclick=()=>run(async()=>{
  const r=await fetch('phrases.php?api=1&job='+encodeURIComponent(b.dataset.job),{credentials:'same-origin'});const data=await r.json();
- if(!r.ok||!data.ok)throw Error(data.error||'Юалӧмын ӧшыбка');render(data.job);el('job').scrollIntoView({behavior:'smooth'});
+ if(!r.ok||!data.ok)throw Error(data.error||uiText('Юалӧмын ӧшыбка'));render(data.job);el('job').scrollIntoView({behavior:'smooth'});
 }));
 </script></body></html>
