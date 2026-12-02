@@ -74,6 +74,9 @@ $dialectLabels = [
 <style>
   body { font-family: -apple-system, 'Segoe UI', sans-serif; margin: 24px; background: #f6f7f9; color: #1d2733; }
   h1 { font-size: 20px; }
+  .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; }
+  .interface-link { margin-left: auto; padding: 5px 0; font-size: 13px; color: #536375; text-decoration: none; }
+  .interface-link:hover, .interface-link:focus-visible { text-decoration: underline; }
   .tabs a { display: inline-block; padding: 6px 12px; margin-right: 6px; border-radius: 6px; text-decoration: none; color: #244; background: #e2e7ee; }
   .tabs a.active { background: #2b5f9e; color: #fff; }
   table { border-collapse: collapse; width: 100%; margin-top: 14px; background: #fff; }
@@ -100,13 +103,15 @@ $dialectLabels = [
 </style>
 </head>
 <body>
-<h1><?=e(ui_text('Аудиоюӧръяс видлалӧм'))?></h1>
+<header class="panel-heading">
+  <h1><?=e(ui_text('Аудиоюӧръяс видлалӧм'))?></h1>
+  <a class="interface-link" href="interface.php?section=index">Интерфейс лӧсьӧдӧм</a>
+</header>
 <p>
   <?=e(ui_text('Став аудиоюӧрыс:'))?> <b><?= $cntAll ?></b> — <?=e(ui_text('Видлалӧм вылӧ:'))?> <b><?= $cnt['uploaded'] ?? 0 ?></b>, <?=e(ui_text('Лӧсяланаӧсь:'))?> <b><?= $cnt['approved'] ?? 0 ?></b>, <?=e(ui_text('Оз лӧсявны:'))?> <b><?= $cnt['rejected'] ?? 0 ?></b>
 </p>
 
 <div class="tabs">
-  <a href="interface.php?section=index">Интерфейс лӧсьӧдӧм</a>
   <a href="phrases.php"><?=e(ui_text('Сёрникузяяс'))?></a>
   <a class="<?= $onlyStatus === 'uploaded' ? 'active' : '' ?>" href="?status=uploaded"><?=e(ui_text('Видлалӧм вылӧ'))?></a>
   <a class="<?= $onlyStatus === 'approved' ? 'active' : '' ?>" href="?status=approved"><?=e(ui_text('Лӧсяланаӧсь'))?></a>
