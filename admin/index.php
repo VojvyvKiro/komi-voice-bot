@@ -133,8 +133,8 @@ $dialectLabels = [
     </td>
     <td style="max-width:320px">
       <details class="edit-text">
-        <summary title="Нажмите, чтобы исправить текст"><?= e($recordingText) ?></summary>
-        <form method="post">
+        <summary title="Личкы, медым вежны гижӧдсӧ"><?= e($recordingText) ?></summary>
+        <form method="post" action="index.php">
           <input type="hidden" name="csrf" value="<?= e($adminCsrf) ?>">
           <input type="hidden" name="recording_id" value="<?= (int)$r['id'] ?>">
           <input type="hidden" name="return_status" value="<?= e($onlyStatus) ?>">
@@ -142,7 +142,7 @@ $dialectLabels = [
           <label for="transcript-<?= (int)$r['id'] ?>">Аудиоюӧрлӧн текст</label>
           <textarea id="transcript-<?= (int)$r['id'] ?>" name="transcript" rows="4" required><?= e($recordingText) ?></textarea>
           <button class="btn save" name="action" value="save_transcript">Видзны</button>
-          <button class="btn" type="button" onclick="this.form.reset(); this.closest('details').open = false;">Отмена</button>
+          <button class="btn" type="button" onclick="this.form.reset(); this.closest('details').open = false;">Дугдыны</button>
           <span role="alert"></span>
         </form>
       </details>
@@ -188,7 +188,7 @@ document.querySelectorAll('.edit-text').forEach(editor => {
     const buttons = form.querySelectorAll('button');
     buttons.forEach(button => button.disabled = true);
     try {
-      const response = await fetch(form.action, {method: 'POST', body: data, headers: {Accept: 'application/json'}});
+      const response = await fetch(form.getAttribute('action'), {method: 'POST', body: data, headers: {Accept: 'application/json'}});
       if (!response.ok) throw new Error(String(response.status));
       const saved = await response.json();
       const row = editor.closest('tr');
@@ -202,8 +202,8 @@ document.querySelectorAll('.edit-text').forEach(editor => {
       window.scrollBy(0, row.getBoundingClientRect().top - top);
     } catch (err) {
       error.textContent = err.message === '409'
-        ? 'Запись изменилась. Скопируйте правку и обновите страницу.'
-        : 'Не удалось сохранить текст. Правка осталась в поле.';
+        ? 'Гижӧдыс вежсьӧма нин. Копируй ассьыд гижӧдтӧ да выльысь восьты лист боксӧ.'
+        : 'Гижӧдыс эз видзсьы. Видлы нӧшта ӧтчыд.';
     } finally {
       input.readOnly = false;
       buttons.forEach(button => button.disabled = false);
