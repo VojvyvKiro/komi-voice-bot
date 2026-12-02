@@ -7,6 +7,15 @@ require_once __DIR__ . '/_init.php';
 // ── Действия (POST) ─────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     admin_action_review();
+    if (($_POST['action'] ?? '') === 'save_transcript' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json') {
+        $st = db()->prepare('SELECT r.transcript, p.text AS original FROM recordings r JOIN phrases p ON p.id = r.phrase_id WHERE r.id = ?');
+        $st->execute([(int)$_POST['recording_id']]);
+        $saved = $st->fetch();
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['text' => $saved['transcript'], 'original' => $saved['original'],
+            'version' => hash('sha256', $saved['transcript'])], JSON_THROW_ON_ERROR);
+        exit;
+    }
     $returnStatus = $_POST['return_status'] ?? 'uploaded';
     if (!in_array($returnStatus, ['uploaded', 'approved', 'rejected', 'all'], true)) $returnStatus = 'uploaded';
     header('Location: index.php?status=' . $returnStatus . '#recording-' . (int)($_POST['recording_id'] ?? 0));
@@ -85,6 +94,7 @@ $dialectLabels = [
   .edit-text form { display: block; margin-top: 8px; }
   .edit-text textarea { display: block; box-sizing: border-box; width: 100%; min-width: 220px; min-height: 100px; margin: 6px 0; font: inherit; }
   .original-text { display: block; margin-top: 8px; color: #667; }
+  .original-text[hidden] { display: none; }
   .save { background: #2b5f9e; color: #fff; }
 </style>
 </head>
@@ -133,11 +143,10 @@ $dialectLabels = [
           <textarea id="transcript-<?= (int)$r['id'] ?>" name="transcript" rows="4" required><?= e($recordingText) ?></textarea>
           <button class="btn save" name="action" value="save_transcript">Видзны</button>
           <button class="btn" type="button" onclick="this.form.reset(); this.closest('details').open = false;">Отмена</button>
+          <span role="alert"></span>
         </form>
       </details>
-      <?php if ($r['transcript'] !== null && $r['transcript'] !== $r['phrase_text']): ?>
-        <small class="original-text">Медводдза текст: <?= e($r['phrase_text']) ?></small>
-      <?php endif; ?>
+      <small class="original-text" <?= $recordingText === $r['phrase_text'] ? 'hidden' : '' ?>>Медводдза текст: <?= e($r['phrase_text']) ?></small>
     </td>
     <td>
       vk <?= (int)$r['vk_id'] ?><br>
@@ -163,7 +172,42 @@ $dialectLabels = [
 <script>
 document.querySelectorAll('.edit-text').forEach(editor => {
   editor.addEventListener('toggle', () => {
-    if (editor.open) editor.querySelector('textarea').focus();
+    if (editor.open) editor.querySelector('textarea').focus({preventScroll: true});
+  });
+  const form = editor.querySelector('form');
+  const input = form.elements.transcript;
+  const summary = editor.querySelector('summary');
+  const error = form.querySelector('[role=alert]');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (input.readOnly) return;
+    const data = new FormData(form);
+    data.set('action', 'save_transcript');
+    error.textContent = '';
+    input.readOnly = true;
+    const buttons = form.querySelectorAll('button');
+    buttons.forEach(button => button.disabled = true);
+    try {
+      const response = await fetch(form.action, {method: 'POST', body: data, headers: {Accept: 'application/json'}});
+      if (!response.ok) throw new Error(String(response.status));
+      const saved = await response.json();
+      const row = editor.closest('tr');
+      const top = row.getBoundingClientRect().top;
+      input.defaultValue = input.value = saved.text;
+      summary.textContent = saved.text;
+      form.elements.text_version.value = saved.version;
+      editor.nextElementSibling.hidden = saved.text === saved.original;
+      editor.open = false;
+      summary.focus({preventScroll: true});
+      window.scrollBy(0, row.getBoundingClientRect().top - top);
+    } catch (err) {
+      error.textContent = err.message === '409'
+        ? 'Запись изменилась. Скопируйте правку и обновите страницу.'
+        : 'Не удалось сохранить текст. Правка осталась в поле.';
+    } finally {
+      input.readOnly = false;
+      buttons.forEach(button => button.disabled = false);
+    }
   });
 });
 </script>
