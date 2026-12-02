@@ -82,7 +82,7 @@ $stateLabels=['uploading'=>ui_text('Файл сӧвтӧм'),'scanning'=>ui_text(
 .file-picker{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.file-picker label{margin:0;cursor:pointer}.file-input{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}.file-input:focus-visible+label{outline:3px solid #82aadd;outline-offset:3px}#fileName{overflow-wrap:anywhere}
 </style></head><body><main>
 <div class="muted">FU-Lab</div><h1><?=e(ui_text('Сёрникузяяс'))?></h1>
-<nav><a href="index.php"><?=e(ui_text('Аудиоюӧръяс'))?></a><strong><?=e(ui_text('Сёрникузяяс'))?></strong> <a href="interface.php?section=phrases">Интерфейс вежны</a></nav>
+<nav><a href="index.php"><?=e(ui_text('Аудиоюӧръяс'))?></a><strong><?=e(ui_text('Сёрникузяяс'))?></strong> <a href="interface.php?section=phrases">Интерфейс лӧсьӧдӧм</a></nav>
 <?php if($error):?><p class="error"><?=e($error)?></p><?php endif?>
 <?php if(isset($_GET['saved'])):?><p class="notice"><?=e(ui_text('Видзӧма.'))?></p><?php endif?>
 <section class="card"><h2><?=e(ui_text('Сӧвтны файл'))?></h2>

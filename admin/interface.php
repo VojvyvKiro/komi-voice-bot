@@ -29,13 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!doctype html><html lang="kv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Интерфейс вежны · FU-Lab</title>
+<title>Интерфейс лӧсьӧдӧм · FU-Lab</title>
 <style>
 *{box-sizing:border-box}body{max-width:850px;margin:24px auto;padding:0 16px;background:#f5f7fa;color:#243246;font:16px/1.5 system-ui,sans-serif}
 nav{display:flex;flex-wrap:wrap;gap:18px}a{color:#245a9b}form{background:white;border:1px solid #dbe2eb;border-radius:8px;margin:12px 0;padding:16px}
 textarea,input[type=search]{display:block;width:100%;font:inherit;padding:8px}textarea{margin:8px 0}label{overflow-wrap:anywhere}button{padding:7px 14px;cursor:pointer}strong{margin-left:12px}
 </style></head><body>
-<a href="<?=$section?>.php">← Бӧр</a><h1>Интерфейс вежны</h1>
+<a href="<?=$section?>.php">← Бӧр</a><h1>Интерфейс лӧсьӧдӧм</h1>
 <nav><a href="?section=phrases">Сёрникузяяс</a><a href="?section=index">Аудиоюӧръяс</a></nav>
 <h2><?=$section==='phrases'?'Сёрникузяяс':'Аудиоюӧръяс'?></h2>
 <label for="search">Корсьны</label><input id="search" type="search">

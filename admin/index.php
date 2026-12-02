@@ -106,7 +106,7 @@ $dialectLabels = [
 </p>
 
 <div class="tabs">
-  <a href="interface.php?section=index">Интерфейс вежны</a>
+  <a href="interface.php?section=index">Интерфейс лӧсьӧдӧм</a>
   <a href="phrases.php"><?=e(ui_text('Сёрникузяяс'))?></a>
   <a class="<?= $onlyStatus === 'uploaded' ? 'active' : '' ?>" href="?status=uploaded"><?=e(ui_text('Видлалӧм вылӧ'))?></a>
   <a class="<?= $onlyStatus === 'approved' ? 'active' : '' ?>" href="?status=approved"><?=e(ui_text('Лӧсяланаӧсь'))?></a>
