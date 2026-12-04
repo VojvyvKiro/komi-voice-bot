@@ -1,0 +1,12 @@
+services:
+  weekly:
+    image: fulab-vk-php:local
+    restart: unless-stopped
+    working_dir: /var/www/html/vk_bot
+    volumes:
+      - .:/var/www/html/vk_bot:ro
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-c", "while true; do php tools/weekly.php --scheduled; sleep 1800; done"]
