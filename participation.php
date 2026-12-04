@@ -70,7 +70,7 @@ function progress_after_save(array $speaker, string $eventKey): void
     if (!$every) return;
     $p = speaker_progress((int)$speaker['id'], $eventKey);
     if ((int)$p['total'] % $every !== 0) return;
-    $text = progress_text($p) . "\nАттьӧ! Кӧсъян кӧ, позьӧ водзӧ гижны. Дугдыны позьӧ коркӧть.\n/settings — лӧсьӧдӧмъяс.";
+    $text = progress_text($p) . "\nАттьӧ! Кӧсъян кӧ, позьӧ водзӧ гижны. Дугдыны позьӧ коркӧть.\n/settings — Ладмӧдӧм.";
     // The callback recovery path can retry the same milestone.
     participation_send((int)$speaker['vk_id'], $text, 'progress:' . $eventKey);
 }
@@ -116,11 +116,14 @@ function participation_command(array $s, string $text): bool
     $peer = (int)$s['vk_id'];
     $parts = preg_split('/\s+/u', trim($text), 2);
     $arg = $parts[1] ?? '';
+    $inSettings = $s['state'] === 'settings';
     if ($text === 'Рейтинг' || $text === '/rank') {
         $reply = rank_text($s);
     } elseif ($text === 'Менам гижӧмъяс' || $text === '/progress') {
-        $reply = progress_text(speaker_progress($id)) . "\n/settings — лӧсьӧдӧмъяс.";
-    } elseif ($text === '/settings') {
+        $reply = progress_text(speaker_progress($id)) . "\n/settings — Ладмӧдӧм.";
+    } elseif ($text === '/settings' || $text === 'Ладмӧдӧм') {
+        $inSettings = true;
+        speaker_update($id, ['state' => 'settings']);
         $reply = speaker_alias($s) . "\n/name НИМ — вежны рейтингын нимтӧ.\n"
             . "/progress N — петкӧдлыны гижӧмъяслысь лыдсӧ быд N аудиоюӧр бӧрын (1–100). "
             . "Ӧні: {$s['progress_interval']}. /progress 0 — кусӧдны.\n"
@@ -156,6 +159,6 @@ function participation_command(array $s, string $text): bool
     } else {
         return false;
     }
-    vk_send($peer, $reply, active_keyboard($peer));
+    vk_send($peer, $reply, $inSettings ? settings_keyboard() : active_keyboard($peer));
     return true;
 }

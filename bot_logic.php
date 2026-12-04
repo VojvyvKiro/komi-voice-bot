@@ -52,6 +52,14 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
     if ($text === 'Заводитны') $text = '/start';
     if (in_array($text, ['Сет мӧд фраза', 'Водзӧ'], true)) $text = '/skip';
     if (in_array($text, ['Чышкыны', 'Лыддьыны выльысь', 'Выльысь'], true)) $text = '/undo';
+    if ($text === 'Бӧр' && (int)$speaker['consent'] === 1
+        && in_array($state, ['settings', 'active', 'waiting'], true)) {
+        $payload = is_string($msg['payload'] ?? null) ? json_decode($msg['payload'], true) : [];
+        if ($state === 'settings' || ($payload['action'] ?? '') === 'leave_settings') {
+            assign_next_phrase($id, $peerId, false);
+            return;
+        }
+    }
     if ($text === 'Бӧр' && in_array($state, ['active', 'waiting'], true)) {
         $text = '/undo';
     }
@@ -71,8 +79,9 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
         assign_next_phrase($id, $peerId, false);
         return;
     }
+    if ($state === 'settings' && $text === '/help') $text = '/settings';
     if ($text === '/help') {
-        vk_send($peerId, "/start — заводитны / водзӧ\n/skip — мӧд сёрникузя\n/region — чужан район\n/rank — рейтинг\n/progress — менам гижӧмъяс\n/settings — лӧсьӧдӧмъяс\n\n" .
+        vk_send($peerId, "/start — заводитны / водзӧ\n/skip — мӧд сёрникузя\n/region — чужан район\n/rank — рейтинг\n/progress — менам гижӧмъяс\n/settings — Ладмӧдӧм\n\n" .
             "Лыддьы сёрникузясӧ да ысты аудиоюӧрӧн.",
             (int)$speaker['consent'] === 1 ? active_keyboard($peerId) : keyboard([['Заводитны']]));
         return;

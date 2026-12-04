@@ -32,7 +32,7 @@ function keyboard(array $rows): array
 
 function active_keyboard(?int $peerId = null): array
 {
-    $keys = keyboard([['Водзӧ', 'Вежны подув юӧр'], ['Рейтинг', 'Менам гижӧмъяс']]);
+    $keys = keyboard([['Водзӧ', 'Вежны подув юӧр'], ['Рейтинг', 'Менам гижӧмъяс', 'Ладмӧдӧм']]);
     if ($peerId === null) return $keys;
     $st = db()->prepare('SELECT r.id, r.status FROM recordings r
         JOIN speakers s ON s.id = r.speaker_id WHERE s.vk_id = ? ORDER BY r.id DESC LIMIT 1');
@@ -47,6 +47,13 @@ function active_keyboard(?int $peerId = null): array
             'color' => 'secondary',
         ]]);
     }
+    return $keys;
+}
+
+function settings_keyboard(): array
+{
+    $keys = keyboard([['Бӧр']]);
+    $keys['buttons'][0][0]['action']['payload'] = '{"action":"leave_settings"}';
     return $keys;
 }
 
