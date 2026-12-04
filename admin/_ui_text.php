@@ -18,7 +18,7 @@ function ui_overrides(): array
     }
     $overrides = [];
     foreach (ui_catalog() as $section) {
-        foreach ($section as $label) {
+        foreach (array_keys($section) as $label) {
             $id = hash('sha256', $label);
             if (isset($rows[$id])) $overrides[$label] = $rows[$id];
         }

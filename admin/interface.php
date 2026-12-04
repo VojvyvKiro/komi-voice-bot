@@ -3,7 +3,8 @@ require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/_ui_text.php';
 header('Cache-Control: no-store');
 $section = ($_GET['section'] ?? '') === 'index' ? 'index' : 'phrases';
-$labels = ui_catalog()[$section];
+$englishByLabel = ui_catalog()[$section];
+$labels = array_keys($englishByLabel);
 $originals = array_combine(array_map(fn($s) => hash('sha256', $s), $labels), $labels);
 $error = '';
 $id = '';
@@ -40,11 +41,11 @@ textarea,input[type=search]{display:block;width:100%;font:inherit;padding:8px}te
 <h2><?=$section==='phrases'?'Сёрникузяяс':'Аудиоюӧръяс'?></h2>
 <label for="search">Корсьны</label><input id="search" type="search">
 <?php foreach ($originals as $key => $original): $current=ui_text($original); ?>
-<form method="post" id="label-<?=$key?>">
+<form method="post" id="label-<?=$key?>" data-original="<?=e($original)?>">
 <input type="hidden" name="csrf" value="<?=e($adminCsrf)?>">
 <input type="hidden" name="id" value="<?=$key?>">
 <input type="hidden" name="version" value="<?=hash('sha256',$current)?>">
-<label for="text-<?=$key?>"><?=e($original)?></label>
+<label lang="en" for="text-<?=$key?>"><?=e($englishByLabel[$original])?></label>
 <textarea name="wording" id="text-<?=$key?>" rows="2" required maxlength="3000"><?=e($error && $key===$id ? $draft : $current)?></textarea>
 <button>Видзны</button>
 <?php if ($error && $key===$id): ?><strong role="alert"><?=e($error)?></strong> <span><?=e($current)?></span>
@@ -55,7 +56,7 @@ textarea,input[type=search]{display:block;width:100%;font:inherit;padding:8px}te
 document.getElementById('search').addEventListener('input', event => {
     const query = event.target.value.trim().toLowerCase();
     for (const form of document.forms) {
-        const words = form.querySelector('label').textContent + ' ' + form.elements.wording.value;
+        const words = [form.querySelector('label').textContent, form.elements.wording.value, form.dataset.original].join(' ');
         form.hidden = !words.toLowerCase().includes(query);
     }
 });
