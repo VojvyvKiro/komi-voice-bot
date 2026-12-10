@@ -35,7 +35,6 @@ function bot_process_message(array $msg, int $peerId): void
     // Если процесс завершился после сохранения аудио, повтор Callback не пишет
     // его к следующей фразе. Можно восстановить выдачу следующей фразы.
     if (db_val('SELECT 1 FROM recordings WHERE event_key = ?', [$eventKey])) {
-        progress_after_save($speaker, $eventKey);
         assign_next_phrase((int)$speaker['id'], $peerId, false);
     } else {
         bot_dialog($speaker, $msg, $eventKey);
@@ -52,6 +51,14 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
     if ($text === 'Заводитны') $text = '/start';
     if (in_array($text, ['Сет мӧд фраза', 'Водзӧ'], true)) $text = '/skip';
     if (in_array($text, ['Чышкыны', 'Лыддьыны выльысь', 'Выльысь'], true)) $text = '/undo';
+    if ($text === 'Бӧр' && (int)$speaker['consent'] === 1
+        && in_array($state, ['settings', 'active', 'waiting'], true)) {
+        $payload = is_string($msg['payload'] ?? null) ? json_decode($msg['payload'], true) : [];
+        if ($state === 'settings' || ($payload['action'] ?? '') === 'leave_settings') {
+            assign_next_phrase($id, $peerId, false);
+            return;
+        }
+    }
     if ($text === 'Бӧр' && in_array($state, ['active', 'waiting'], true)) {
         $text = '/undo';
     }
@@ -71,8 +78,9 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
         assign_next_phrase($id, $peerId, false);
         return;
     }
+    if ($state === 'settings' && $text === '/help') $text = '/settings';
     if ($text === '/help') {
-        vk_send($peerId, "/start — заводитны / водзӧ\n/skip — мӧд сёрникузя\n/region — чужан район\n/rank — рейтинг\n/progress — менам гижӧмъяс\n/settings — лӧсьӧдӧмъяс\n\n" .
+        vk_send($peerId, "/start — заводитны / водзӧ\n/skip — мӧд сёрникузя\n/region — чужан район\n/progress — Прогресс\n/settings — Ладмӧдӧм\n\n" .
             "Лыддьы сёрникузясӧ да ысты аудиоюӧрӧн.",
             (int)$speaker['consent'] === 1 ? active_keyboard($peerId) : keyboard([['Заводитны']]));
         return;
@@ -194,7 +202,6 @@ function handle_voice(array $speaker, array $audio, string $eventKey): void
         vk_send($peerId, 'Аудиоюӧр чӧвтігӧн лоис техника кузя торксьӧм. Ысты нӧшта ӧтчыд.', active_keyboard($peerId));
         return;
     }
-    speaker_alias($speaker);
     $file = save_audio($id, (int)$phrase['id'], $link);
     if ($file === null) {
         vk_send($peerId, 'Эз артмы видзны аудиоюӧртӧ. Ысты нӧшта ӧтчыд.', active_keyboard($peerId));
@@ -206,7 +213,6 @@ function handle_voice(array $speaker, array $audio, string $eventKey): void
         vk_send($peerId, 'Аудиоюӧрыс эз видзсьы. Лыддьы выль сёрникузясӧ да ысты выль аудиоюӧр.');
     } else {
         if ($isFirstRecording) vk_send($peerId, 'Бур! Мунам водзӧ:');
-        progress_after_save($speaker, $eventKey);
     }
     assign_next_phrase($id, $peerId, false);
 }

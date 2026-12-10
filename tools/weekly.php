@@ -25,13 +25,8 @@ foreach ($rows as $row) {
     if ((int)db_val('SELECT GET_LOCK(?, 10)', [$lock]) !== 1) { $failed++; continue; }
     try {
         if (!db_val("SELECT 1 FROM speakers WHERE id=? AND $eligible", [$id,$week])) continue;
-        $p = speaker_progress($id);
-        $intro = (int)$now->format('W') % 2
-            ? 'Чолӧм! Аттьӧ, мый отсалан чукӧртны коми сёрни.'
-            : 'Бур лун! Тэнад гижӧмъяс отсалӧны велӧдны компьютерӧс гӧгӧрвоны коми сёрни.';
-        $text = $intro . "\n\n" . progress_text($p)
-            . "\n\nКӧсъян кӧ лыддьыны нӧшта, гиж /start. Тэнад места рейтингын: /rank."
-            . "\nКазьтыштӧмъяс кусӧдны: /weekly off.";
+        $total = db_val('SELECT COUNT(*) FROM recordings WHERE speaker_id=?', [$id]);
+        $text = "Аттьӧ, мый отсалан дасьтыны коми анализатор.\n\nТалун кежлӧ прогрессыд:\n$total шыӧдӧм сёрникузя";
         $result = participation_send($peer, $text, 'weekly:' . $week);
         if (!empty($result['response'])) {
             speaker_update($id, ['last_weekly' => $week]);
