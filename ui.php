@@ -30,10 +30,15 @@ function keyboard(array $rows): array
     )];
 }
 
-function active_keyboard(?int $peerId = null): array
+function active_keyboard(): array
 {
-    $keys = keyboard([['Водзӧ', 'Вежны подув юӧр'], ['Прогресс', 'Ладмӧдӧм']]);
-    if ($peerId === null) return $keys;
+    return keyboard([['Водзӧ', 'Вежны подув юӧр', 'Ладмӧдӧм']]);
+}
+
+function settings_keyboard(int $peerId): array
+{
+    $keys = keyboard([['Прогресс', 'Бӧр']]);
+    $keys['buttons'][0][1]['action']['payload'] = '{"action":"leave_settings"}';
     $st = db()->prepare('SELECT r.id, r.status FROM recordings r
         JOIN speakers s ON s.id = r.speaker_id WHERE s.vk_id = ? ORDER BY r.id DESC LIMIT 1');
     $st->execute([$peerId]);
@@ -41,19 +46,12 @@ function active_keyboard(?int $peerId = null): array
     if ($last && $last['status'] !== 'rejected') {
         array_splice($keys['buttons'][0], 1, 0, [[
             'action' => [
-                'type' => 'text', 'label' => 'Бӧр',
+                'type' => 'text', 'label' => 'Лыддьыны выльысь',
                 'payload' => json_encode(['action' => 'undo_last', 'recording_id' => (int)$last['id']], JSON_THROW_ON_ERROR),
             ],
             'color' => 'secondary',
         ]]);
     }
-    return $keys;
-}
-
-function settings_keyboard(): array
-{
-    $keys = keyboard([['Бӧр']]);
-    $keys['buttons'][0][0]['action']['payload'] = '{"action":"leave_settings"}';
     return $keys;
 }
 
@@ -93,7 +91,7 @@ function ask_consent(int $peerId): void
 
 function show_phrase(int $peerId, array $phrase): void
 {
-    $keys = active_keyboard($peerId);
+    $keys = active_keyboard();
     $needsHint = db_val('SELECT 1 FROM speakers s WHERE s.vk_id=?
         AND s.recording_hint_sent=0
         AND NOT EXISTS (SELECT 1 FROM recordings r WHERE r.speaker_id=s.id)', [$peerId]);

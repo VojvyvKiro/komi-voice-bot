@@ -55,6 +55,7 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
         && in_array($state, ['settings', 'active', 'waiting'], true)) {
         $payload = is_string($msg['payload'] ?? null) ? json_decode($msg['payload'], true) : [];
         if ($state === 'settings' || ($payload['action'] ?? '') === 'leave_settings') {
+            speaker_update($id, ['state' => 'active']);
             assign_next_phrase($id, $peerId, false);
             return;
         }
@@ -82,7 +83,7 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
     if ($text === '/help') {
         vk_send($peerId, "/start — заводитны / водзӧ\n/skip — мӧд сёрникузя\n/region — чужан район\n/progress — Прогресс\n/settings — Ладмӧдӧм\n\n" .
             "Лыддьы сёрникузясӧ да ысты аудиоюӧрӧн.",
-            (int)$speaker['consent'] === 1 ? active_keyboard($peerId) : keyboard([['Заводитны']]));
+            (int)$speaker['consent'] === 1 ? active_keyboard() : keyboard([['Заводитны']]));
         return;
     }
     if ($state === 'new' || ($state === 'declined' && $text === '/start')) {
@@ -149,7 +150,7 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
                 vk_send(
                     $peerId,
                     "«" . $phrase['text'] . "»\n\u{2800}\n\u{2800}\n\u{2800}\n☼ ☼ ☼",
-                    active_keyboard($peerId)
+                    active_keyboard()
                 );
                 return;
             }
@@ -157,7 +158,7 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
         }
         vk_send($peerId, $result === 'unavailable'
             ? 'Аудиоюӧрыс бракын. Тайӧ сёрникузясӧ ӧні оз позь гижны выльысь. Видзӧдлы сёрӧнджык: /undo.'
-            : 'Чышкан аудиоюӧр абу.', active_keyboard($peerId));
+            : 'Чышкан аудиоюӧр абу.', $state === 'settings' ? settings_keyboard($peerId) : active_keyboard());
         return;
     }
     foreach ($msg['attachments'] ?? [] as $att) {
@@ -174,7 +175,7 @@ function assign_next_phrase(int $speakerId, int $peerId, bool $firstTime): void
 {
     $phrase = phrase_next($speakerId);
     if (!$phrase) {
-        vk_send($peerId, 'Ӧні выль сёрникузяяс абуӧсь. Аттьӧ! Гиж /start сёрӧнджык.', active_keyboard($peerId));
+        vk_send($peerId, 'Ӧні выль сёрникузяяс абуӧсь. Аттьӧ! Гиж /start сёрӧнджык.', active_keyboard());
         return;
     }
     show_phrase($peerId, $phrase);
@@ -194,17 +195,17 @@ function handle_voice(array $speaker, array $audio, string $eventKey): void
     $duration = (float)($audio['duration'] ?? 0);
     if (!duration_ok($duration)) {
         vk_send($peerId, 'Аудиоюӧрлӧн кузьтаыс мед лоӧ ' . MIN_DURATION_SEC . ' секундсянь ' . MAX_DURATION_SEC .
-            ' секундӧдз. Видзӧдлы нӧшта ӧтчыд.', active_keyboard($peerId));
+            ' секундӧдз. Видзӧдлы нӧшта ӧтчыд.', active_keyboard());
         return;
     }
     $link = (string)($audio['link_ogg'] ?? '');
     if ($link === '') {
-        vk_send($peerId, 'Аудиоюӧр чӧвтігӧн лоис техника кузя торксьӧм. Ысты нӧшта ӧтчыд.', active_keyboard($peerId));
+        vk_send($peerId, 'Аудиоюӧр чӧвтігӧн лоис техника кузя торксьӧм. Ысты нӧшта ӧтчыд.', active_keyboard());
         return;
     }
     $file = save_audio($id, (int)$phrase['id'], $link);
     if ($file === null) {
-        vk_send($peerId, 'Эз артмы видзны аудиоюӧртӧ. Ысты нӧшта ӧтчыд.', active_keyboard($peerId));
+        vk_send($peerId, 'Эз артмы видзны аудиоюӧртӧ. Ысты нӧшта ӧтчыд.', active_keyboard());
         return;
     }
     $isFirstRecording = !db_val('SELECT 1 FROM recordings WHERE speaker_id = ? LIMIT 1', [$id]);

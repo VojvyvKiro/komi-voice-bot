@@ -44,6 +44,6 @@ function participation_command(array $s, string $text): bool
     } else {
         return false;
     }
-    vk_send($peer, $reply, $inSettings ? settings_keyboard() : active_keyboard($peer));
+    vk_send($peer, $reply, $inSettings ? settings_keyboard($peer) : active_keyboard());
     return true;
 }
