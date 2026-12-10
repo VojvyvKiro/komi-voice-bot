@@ -32,7 +32,7 @@ function keyboard(array $rows): array
 
 function active_keyboard(?int $peerId = null): array
 {
-    $keys = keyboard([['Водзӧ', 'Вежны подув юӧр'], ['Рейтинг', 'Менам гижӧмъяс', 'Ладмӧдӧм']]);
+    $keys = keyboard([['Водзӧ', 'Вежны подув юӧр'], ['Менам гижӧмъяс', 'Ладмӧдӧм']]);
     if ($peerId === null) return $keys;
     $st = db()->prepare('SELECT r.id, r.status FROM recordings r
         JOIN speakers s ON s.id = r.speaker_id WHERE s.vk_id = ? ORDER BY r.id DESC LIMIT 1');
@@ -93,20 +93,16 @@ function ask_consent(int $peerId): void
 
 function show_phrase(int $peerId, array $phrase): void
 {
-    // Skipping keeps the hint; any saved recording (even rejected) ends onboarding.
-    $hasRecording = db_val('SELECT 1 FROM recordings r
-        JOIN speakers s ON s.id = r.speaker_id
-        WHERE s.vk_id = ? LIMIT 1', [$peerId]);
-    $text = "«" . $phrase['text'] . "»\n\u{2800}\n\u{2800}\n\u{2800}\n☼ ☼ ☼";
     $keys = active_keyboard($peerId);
-    $messageId = vk_send_message_id($peerId, $text, $keys);
-    if (!$hasRecording && $messageId !== null) {
-        vk_send_message_id(
-            $peerId,
-            'Кутӧмӧн личкы микрофон пас да лыддьы тайӧ сёрникузясӧ горӧн. ' .
-            '«Водзӧ» кнопка сетӧ мӧд сёрникузя.',
-            $keys,
-            $messageId
-        );
+    $needsHint = db_val('SELECT 1 FROM speakers s WHERE s.vk_id=?
+        AND s.recording_hint_sent=0
+        AND NOT EXISTS (SELECT 1 FROM recordings r WHERE r.speaker_id=s.id)', [$peerId]);
+    if ($needsHint) {
+        $hint = "Здук мысти петас медводдза сёрникузя.\n"
+            . "Кутӧмӧн личкы микрофон пас да лыддьы сійӧс горӧн. Он кӧ кӧсйы сійӧс лыддьыны, личкы «Водзӧ».";
+        if (!vk_send($peerId, $hint)) throw new RuntimeException('Could not send recording instructions');
+        db()->prepare('UPDATE speakers SET recording_hint_sent=1 WHERE vk_id=?')->execute([$peerId]);
     }
+    $text = "«" . $phrase['text'] . "»\n\u{2800}\n\u{2800}\n\u{2800}\n☼ ☼ ☼";
+    if (!vk_send($peerId, $text, $keys)) throw new RuntimeException('Could not send phrase');
 }
