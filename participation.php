@@ -26,7 +26,7 @@ function participation_command(array $s, string $text): bool
     $parts = preg_split('/\s+/u', trim($text), 2);
     $arg = $parts[1] ?? '';
     $inSettings = $s['state'] === 'settings';
-    if ($text === 'Менам гижӧмъяс' || $text === '/progress') {
+    if ($text === 'Прогресс' || $text === '/progress') {
         $p = speaker_progress($id);
         $reply = "Талун кежлӧ прогрессыд:\nТалун гижин: {$p['today']} Ставыс: {$p['total']}";
     } elseif ($text === '/settings' || $text === 'Ладмӧдӧм') {
