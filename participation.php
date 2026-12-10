@@ -32,8 +32,8 @@ function participation_command(array $s, string $text): bool
     } elseif ($text === '/settings' || $text === 'Ладмӧдӧм') {
         $inSettings = true;
         speaker_update($id, ['state' => 'settings']);
-        $reply = "Вежонын ӧтчыд казьтыштӧм: " . ($s['weekly_enabled'] ? 'включитӧма' : 'кусӧдӧма')
-            . ". /weekly off — кусӧдны, /weekly on — включитны.";
+        $reply = "Быд вежонся казьтӧд: " . ($s['weekly_enabled'] ? 'ӧзтӧма' : 'кусӧдӧма')
+            . ". /weekly off — кусӧдны, /weekly on — ӧзтыны.";
     } elseif ($parts[0] === '/weekly') {
         if (in_array($arg, ['on','off'], true)) {
             speaker_update($id, ['weekly_enabled' => (int)($arg === 'on')]);
