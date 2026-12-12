@@ -66,3 +66,11 @@ function admin_action_review(): void
     recording_review((int)($_POST['recording_id'] ?? 0), (string)($_POST['action'] ?? ''));
 }
 
+
+function admin_time(?int $timestamp): string
+{
+    if ($timestamp === null) return '—';
+    return (new DateTimeImmutable('@' . $timestamp))
+        ->setTimezone(new DateTimeZone('Europe/Moscow'))
+        ->format('Y-m-d H:i:s');
+}

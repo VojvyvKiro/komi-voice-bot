@@ -55,7 +55,7 @@ try {
     }
 }
 try {
-    $jobs=pi_query("SELECT id,filename,state,added,created_at FROM phrase_import_jobs WHERE owner=? ORDER BY CASE WHEN state IN ('uploading','scanning','ready','committing') THEN 0 ELSE 1 END, created_at DESC LIMIT 25",[$owner])->fetchAll();
+    $jobs=pi_query("SELECT id,filename,state,added,UNIX_TIMESTAMP(created_at) AS created_ts FROM phrase_import_jobs WHERE owner=? ORDER BY CASE WHEN state IN ('uploading','scanning','ready','committing') THEN 0 ELSE 1 END, created_at DESC LIMIT 25",[$owner])->fetchAll();
     $edit=null;
     if ((int)($_GET['edit']??0)>0) $edit=pi_query('SELECT * FROM phrases WHERE id=?',[(int)$_GET['edit']])->fetch();
     $q=mb_substr(trim((string)($_GET['q']??'')),0,200);
@@ -97,8 +97,8 @@ $stateLabels=['uploading'=>ui_text('Файл сӧвтӧм'),'scanning'=>ui_text(
 <p id="commitNote" hidden><?=e(ui_text('Содтӧма лоӧны сӧмын выль, ӧшыбкатӧм сёрникузяяс. Ӧткодь сёрникузяяс оз содтысьны выльысь. Дугӧдан кӧ, содтӧм сёрникузяясыс кольччасны базаын.'))?></p>
 <div class="actions"><button id="confirm" hidden><?=e(ui_text('Содтыны ботӧ'))?></button><button id="resume" class="secondary" hidden><?=e(ui_text('Водзӧ'))?></button><button id="pause" class="secondary" hidden><?=e(ui_text('Сувтӧдны'))?></button><button id="cancel" class="secondary" hidden><?=e(ui_text('Дугӧдны'))?></button></div>
 <p class="muted"><?=e(ui_text('Видлалігӧн да содтігӧн эн пӧд листбоксӧ. Пӧдан кӧ, бӧрын позьӧ водзӧ мунны сӧвтӧм файлъяс лыддьӧгысь. Файлыс эз кӧ сӧвтсьы помӧдз, бӧрйы сійӧ жӧ TXT-файлсӧ выльысь.'))?></p></section>
-<section class="card"><h2><?=e(ui_text('Сӧвтӧм файлъяс'))?></h2><div class="scroll"><table><thead><tr><th><?=e(ui_text('Файл'))?></th><th><?=e(ui_text('Вӧчӧм'))?></th><th><?=e(ui_text('Содтӧма'))?></th><th><?=e(ui_text('Кад'))?></th><th></th></tr></thead><tbody>
-<?php foreach($jobs as $j):?><tr><td><?=e($j['filename'])?></td><td><?=e($stateLabels[$j['state']]??$j['state'])?></td><td><?=(int)$j['added']?></td><td><?=e($j['created_at'])?></td><td><button class="secondary openJob" data-job="<?=e($j['id'])?>"><?=e(ui_text('Восьтыны'))?></button></td></tr><?php endforeach?>
+<section class="card"><h2><?=e(ui_text('Сӧвтӧм файлъяс'))?></h2><div class="scroll"><table><thead><tr><th><?=e(ui_text('Файл'))?></th><th><?=e(ui_text('Вӧчӧм'))?></th><th><?=e(ui_text('Содтӧма'))?></th><th><?=e(ui_text('Кад'))?> (UTC+3)</th><th></th></tr></thead><tbody>
+<?php foreach($jobs as $j):?><tr><td><?=e($j['filename'])?></td><td><?=e($stateLabels[$j['state']]??$j['state'])?></td><td><?=(int)$j['added']?></td><td><?=e(admin_time($j['created_ts']))?></td><td><button class="secondary openJob" data-job="<?=e($j['id'])?>"><?=e(ui_text('Восьтыны'))?></button></td></tr><?php endforeach?>
 <?php if(!$jobs):?><tr><td colspan="5"><?=e(ui_text('Сӧвтӧм файлъяс абуӧсь на.'))?></td></tr><?php endif?></tbody></table></div></section>
 <section class="card"><h2><?=e($edit ? ui_text('Вежны сёрникузя').' · № '.(int)$edit['id'] : ui_text('Содтыны торъя сёрникузя'))?></h2>
 <p class="muted"><?=e(ui_text('Текст вежигӧн артмӧ выль сёрникузя. Важсӧ ботыс оз нин сет лыддьыны, но сылӧн текстыс да аудиоюӧръясыс видзсьӧны. Ӧні кӧ морт лыддьӧ сёрникузясӧ, видччысь, кор сійӧ помалас гижӧмсӧ либӧ помасьӧ виччысян кадыс.'))?></p>

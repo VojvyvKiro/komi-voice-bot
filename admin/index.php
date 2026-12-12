@@ -19,7 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $returnStatus = $_POST['return_status'] ?? 'uploaded';
     if (!in_array($returnStatus, ['uploaded', 'approved', 'rejected', 'all'], true)) $returnStatus = 'uploaded';
-    header('Location: index.php?status=' . $returnStatus . '#recording-' . (int)($_POST['recording_id'] ?? 0));
+    $returnPage = max(1, (int)($_POST['return_page'] ?? 1));
+    header('Location: index.php?status=' . $returnStatus . '&page=' . $returnPage . '#recording-' . (int)($_POST['recording_id'] ?? 0));
     exit;
 }
 
@@ -28,8 +29,19 @@ $onlyStatus = $_GET['status'] ?? 'uploaded';
 $allowed = ['uploaded', 'approved', 'rejected', 'all'];
 if (!in_array($onlyStatus, $allowed, true)) $onlyStatus = 'uploaded';
 
+$stats = db()->query(
+    "SELECT status, COUNT(*) c FROM recordings GROUP BY status"
+)->fetchAll();
+$cnt = [];
+foreach ($stats as $st) $cnt[$st['status']] = (int)$st['c'];
+$cntAll = array_sum($cnt);
+$pageSize = 300;
+$total = $onlyStatus === 'all' ? $cntAll : ($cnt[$onlyStatus] ?? 0);
+$pages = max(1, (int)ceil($total / $pageSize));
+$page = min($pages, max(1, (int)($_GET['page'] ?? 1)));
+$offset = ($page - 1) * $pageSize;
 $where  = $onlyStatus === 'all' ? '' : 'WHERE r.status = ' . db()->quote($onlyStatus);
-$sql = "SELECT r.id, r.file, r.duration, r.status, r.created_at,
+$sql = "SELECT r.id, r.file, r.duration, r.status, UNIX_TIMESTAMP(r.created_at) AS created_ts,
                p.text AS phrase_text, p.id AS phrase_id, r.transcript,
                s.vk_id, s.age, s.gender, s.dialect, s.region, s.consent
         FROM recordings r
@@ -37,15 +49,27 @@ $sql = "SELECT r.id, r.file, r.duration, r.status, r.created_at,
         JOIN speakers s ON s.id = r.speaker_id
         $where
         ORDER BY r.id DESC
-        LIMIT 300";
+        LIMIT $pageSize OFFSET $offset";
 $rows = db()->query($sql)->fetchAll();
 
-$stats = db()->query(
-    "SELECT status, COUNT(*) c FROM recordings GROUP BY status"
-)->fetchAll();
-$cnt = [];
-foreach ($stats as $st) $cnt[$st['status']] = (int)$st['c'];
-$cntAll = array_sum($cnt);
+
+function recording_pages(string $status, int $page, int $pages): void
+{
+    if ($pages <= 1) return;
+    ?>
+    <nav class="tabs pages">
+      <?php if ($page > 1): ?><a href="?status=<?=$status?>&amp;page=<?=$page-1?>">← <?=e(ui_text('Бӧр'))?></a><?php endif ?>
+      <?php for ($n = 1; $n <= $pages; $n++): ?>
+        <?php if ($n !== 1 && $n !== $pages && abs($n - $page) > 2): ?>
+          <?php if (abs($n - $page) === 3): ?> … <?php endif ?>
+        <?php else: ?>
+          <a <?= $n === $page ? 'class="active" aria-current="page"' : '' ?> href="?status=<?=$status?>&amp;page=<?=$n?>"><?=$n?></a>
+        <?php endif ?>
+      <?php endfor ?>
+      <?php if ($page < $pages): ?><a href="?status=<?=$status?>&amp;page=<?=$page+1?>"><?=e(ui_text('Водзӧ →'))?></a><?php endif ?>
+    </nav>
+    <?php
+}
 
 $statusLabels = [
     'uploaded' => ui_text('Видлалӧм вылӧ'),
@@ -79,6 +103,7 @@ $dialectLabels = [
   .interface-link:hover, .interface-link:focus-visible { text-decoration: underline; }
   .tabs a { display: inline-block; padding: 6px 12px; margin-right: 6px; border-radius: 6px; text-decoration: none; color: #244; background: #e2e7ee; }
   .tabs a.active { background: #2b5f9e; color: #fff; }
+  .pages { margin: 14px 0; line-height: 2; }
   table { border-collapse: collapse; width: 100%; margin-top: 14px; background: #fff; }
   th, td { padding: 8px 10px; border-bottom: 1px solid #e3e7ec; font-size: 14px; text-align: left; vertical-align: top; }
   th { background: #eef1f5; font-weight: 600; }
@@ -120,9 +145,10 @@ $dialectLabels = [
   <a href="export.php"><?=e(ui_text('Сӧвтны CSV файл'))?></a>
 </div>
 
+<?php recording_pages($onlyStatus, $page, $pages); ?>
 <table>
   <tr>
-    <th>ID</th><th><?=e(ui_text('Аудио'))?></th><th><?=e(ui_text('Сёрникузя'))?></th><th><?=e(ui_text('Лыддьысь'))?></th><th><?=e(ui_text('Чужан район / сёрнисикас'))?></th><th><?=e(ui_text('Видлалӧм'))?></th><th><?=e(ui_text('Кад'))?></th><th><?=e(ui_text('Вӧчӧмъяс'))?></th>
+    <th>ID</th><th><?=e(ui_text('Аудио'))?></th><th><?=e(ui_text('Сёрникузя'))?></th><th><?=e(ui_text('Лыддьысь'))?></th><th><?=e(ui_text('Чужан район / сёрнисикас'))?></th><th><?=e(ui_text('Видлалӧм'))?></th><th><?=e(ui_text('Кад'))?> (UTC+3)</th><th><?=e(ui_text('Вӧчӧмъяс'))?></th>
   </tr>
 <?php if (!$rows): ?>
   <tr><td colspan="8"><?=e(ui_text('Аудиоюӧръяс абуӧсь.'))?></td></tr>
@@ -142,6 +168,7 @@ $dialectLabels = [
           <input type="hidden" name="csrf" value="<?= e($adminCsrf) ?>">
           <input type="hidden" name="recording_id" value="<?= (int)$r['id'] ?>">
           <input type="hidden" name="return_status" value="<?= e($onlyStatus) ?>">
+          <input type="hidden" name="return_page" value="<?=$page?>">
           <input type="hidden" name="text_version" value="<?= e(hash('sha256', $recordingText)) ?>">
           <label for="transcript-<?= (int)$r['id'] ?>"><?=e(ui_text('Аудиоюӧрлӧн текст'))?></label>
           <textarea id="transcript-<?= (int)$r['id'] ?>" name="transcript" rows="4" required><?= e($recordingText) ?></textarea>
@@ -159,12 +186,13 @@ $dialectLabels = [
     </td>
     <td><?= e($r['region'] ?? '—') ?><br><small><?= e($dialectLabels[$r['dialect'] ?? ''] ?? (string)$r['dialect']) ?></small></td>
     <td><span class="badge <?= e($r['status']) ?>"><?= e($statusLabels[$r['status']] ?? $r['status']) ?></span></td>
-    <td><?= e($r['created_at']) ?></td>
+    <td><?= e(admin_time($r['created_ts'])) ?></td>
     <td>
         <form method="post">
           <input type="hidden" name="csrf" value="<?= e($adminCsrf) ?>">
           <input type="hidden" name="recording_id" value="<?= (int)$r['id'] ?>">
           <input type="hidden" name="return_status" value="<?= e($onlyStatus) ?>">
+          <input type="hidden" name="return_page" value="<?=$page?>">
           <button class="btn ok" name="action" value="approve"><?=e(ui_text('Лӧсялӧ'))?></button>
           <button class="btn rej" name="action" value="reject"><?=e(ui_text('Оз лӧсяв'))?></button>
         </form>
@@ -173,6 +201,7 @@ $dialectLabels = [
   </tr>
 <?php endforeach; ?>
 </table>
+<?php recording_pages($onlyStatus, $page, $pages); ?>
 <script>
 const uiOverrides = <?=json_encode((object)ui_overrides(), JSON_HEX_TAG|JSON_INVALID_UTF8_SUBSTITUTE)?>;
 const uiText = text => uiOverrides[text] ?? text;
