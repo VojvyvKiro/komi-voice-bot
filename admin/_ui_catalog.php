@@ -39,6 +39,7 @@ return [
         'Текст вежигӧн артмӧ выль сёрникузя. Важсӧ ботыс оз нин сет лыддьыны, но сылӧн текстыс да аудиоюӧръясыс видзсьӧны. Ӧні кӧ морт лыддьӧ сёрникузясӧ, видччысь, кор сійӧ помалас гижӧмсӧ либӧ помасьӧ виччысян кадыс.' => 'Editing the text creates a new phrase. The bot stops assigning the old phrase but keeps its text and recordings. If someone is recording it now, wait until they finish or their reservation expires.',
         'Сёрникузя' => 'Phrase',
         'Содтыны' => 'Add',
+        'Видзны' => 'Save',
         'Выль сёрникузя' => 'New phrase',
         'Кымын аудиоюӧр колӧ:' => 'Recordings required:',
         'Аудиоюӧръяс оз чышкысьны.' => 'Existing recordings are kept.',

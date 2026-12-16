@@ -33,11 +33,11 @@ try {
         }
         if ($action==='save') {
             $new=pi_save((int)($_POST['id']??0),(string)($_POST['revision']??''),(string)($_POST['text']??''),(string)($_POST['source']??''),$owner);
-            header('Location: phrases.php?edit='.$new.'&saved=1'); exit;
+            header('Location: phrases.php?edit='.$new.'&saved=1#phrase-editor', true, 303); exit;
         }
         if ($action==='toggle') {
             pi_toggle((int)($_POST['id']??0),(string)($_POST['revision']??''),($_POST['enable']??'')==='1',$owner);
-            header('Location: phrases.php?edit='.(int)$_POST['id'].'&saved=1'); exit;
+            header('Location: phrases.php?edit='.(int)$_POST['id'].'&saved=1#phrase-editor', true, 303); exit;
         }
         throw new InvalidArgumentException('Татшӧм вӧчӧм абу тӧдса.');
     }
@@ -83,8 +83,8 @@ $stateLabels=['uploading'=>ui_text('Файл сӧвтӧм'),'scanning'=>ui_text(
 </style></head><body><main>
 <div class="muted">FU-Lab</div><h1><?=e(ui_text('Сёрникузяяс'))?></h1>
 <nav><a href="index.php"><?=e(ui_text('Аудиоюӧръяс'))?></a><strong><?=e(ui_text('Сёрникузяяс'))?></strong> <a href="interface.php?section=phrases">Интерфейс лӧсьӧдӧм</a></nav>
-<?php if($error):?><p class="error"><?=e($error)?></p><?php endif?>
-<?php if(isset($_GET['saved'])):?><p class="notice"><?=e(ui_text('Видзӧма.'))?></p><?php endif?>
+
+
 <section class="card"><h2><?=e(ui_text('Сӧвтны файл'))?></h2>
 
 <form id="uploadForm"><p id="fileHelp"><?=e(ui_text('TXT-файл · 128 МиБ-ӧдз'))?></p><div class="file-picker"><input class="file-input" id="file" type="file" accept=".txt,text/plain" aria-describedby="fileHelp fileName"><label class="button secondary" for="file"><?=e(ui_text('Бӧрйыны файл'))?></label><span id="fileName" class="muted" aria-live="polite"><?=e(ui_text('Файл абу бӧрйӧма'))?></span></div>
@@ -100,17 +100,26 @@ $stateLabels=['uploading'=>ui_text('Файл сӧвтӧм'),'scanning'=>ui_text(
 <section class="card"><h2><?=e(ui_text('Сӧвтӧм файлъяс'))?></h2><div class="scroll"><table><thead><tr><th><?=e(ui_text('Файл'))?></th><th><?=e(ui_text('Вӧчӧм'))?></th><th><?=e(ui_text('Содтӧма'))?></th><th><?=e(ui_text('Кад'))?> (UTC+3)</th><th></th></tr></thead><tbody>
 <?php foreach($jobs as $j):?><tr><td><?=e($j['filename'])?></td><td><?=e($stateLabels[$j['state']]??$j['state'])?></td><td><?=(int)$j['added']?></td><td><?=e(admin_time($j['created_ts']))?></td><td><button class="secondary openJob" data-job="<?=e($j['id'])?>"><?=e(ui_text('Восьтыны'))?></button></td></tr><?php endforeach?>
 <?php if(!$jobs):?><tr><td colspan="5"><?=e(ui_text('Сӧвтӧм файлъяс абуӧсь на.'))?></td></tr><?php endif?></tbody></table></div></section>
-<section class="card"><h2><?=e($edit ? ui_text('Вежны сёрникузя').' · № '.(int)$edit['id'] : ui_text('Содтыны торъя сёрникузя'))?></h2>
+<?php
+$draft = $error !== '' && ($_POST['action'] ?? '') === 'save';
+$editorUrl = 'phrases.php' . ($edit ? '?edit=' . (int)$edit['id'] : '') . '#phrase-editor';
+?>
+<section class="card" id="phrase-editor"><h2><?=e($edit ? ui_text('Вежны сёрникузя').' · № '.(int)$edit['id'] : ui_text('Содтыны торъя сёрникузя'))?></h2>
 <p class="muted"><?=e(ui_text('Текст вежигӧн артмӧ выль сёрникузя. Важсӧ ботыс оз нин сет лыддьыны, но сылӧн текстыс да аудиоюӧръясыс видзсьӧны. Ӧні кӧ морт лыддьӧ сёрникузясӧ, видччысь, кор сійӧ помалас гижӧмсӧ либӧ помасьӧ виччысян кадыс.'))?></p>
-<form method="post"><input type="hidden" name="csrf" value="<?=e($adminCsrf)?>"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?=(int)($edit['id']??0)?>"><input type="hidden" name="revision" value="<?=e($edit?pi_revision($edit):'')?>">
-<label for="phrase"><?=e(ui_text('Сёрникузя'))?></label><textarea id="phrase" name="text" maxlength="3000" required><?=e($edit['text']??'')?></textarea>
-<label for="phraseSource"><?=e(ui_text('Ӧшмӧс'))?></label><input id="phraseSource" name="source" type="text" maxlength="100" value="<?=e($edit['source']??'')?>">
-<div class="actions"><button><?=e(ui_text('Содтыны'))?></button><?php if($edit):?><a class="button secondary" href="phrases.php"><?=e(ui_text('Выль сёрникузя'))?></a><?php endif?></div></form>
-<?php if($edit):?><form method="post" class="actions"><input type="hidden" name="csrf" value="<?=e($adminCsrf)?>"><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?=(int)$edit['id']?>"><input type="hidden" name="revision" value="<?=e(pi_revision($edit))?>"><input type="hidden" name="enable" value="<?=$edit['required_times']>0?'0':'1'?>"><button class="secondary"><?=e(ui_text($edit['required_times']>0?'Дугӧдны сетӧм':'Заводитны сетны'))?></button><span class="muted"><?=e(ui_text('Кымын аудиоюӧр колӧ:'))?> <?=(int)$edit['required_times']?>. <?=e(ui_text('Аудиоюӧръяс оз чышкысьны.'))?></span></form><?php endif?>
+<?php if ($error !== ''): ?>
+<p class="error" role="alert"><?=e($error)?></p>
+<?php elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['saved']) && $edit): ?>
+<p class="notice" role="status"><?=e(ui_text('Видзӧма.'))?> № <?=(int)$edit['id']?></p>
+<?php endif ?>
+<form method="post" action="<?=e($editorUrl)?>"><input type="hidden" name="csrf" value="<?=e($adminCsrf)?>"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?=(int)($edit['id']??0)?>"><input type="hidden" name="revision" value="<?=e($draft ? (string)($_POST['revision'] ?? '') : ($edit ? pi_revision($edit) : ''))?>">
+<label for="phrase"><?=e(ui_text('Сёрникузя'))?></label><textarea id="phrase" name="text" maxlength="3000" required><?=e($draft ? (string)($_POST['text'] ?? '') : ($edit['text'] ?? ''))?></textarea>
+<label for="phraseSource"><?=e(ui_text('Ӧшмӧс'))?></label><input id="phraseSource" name="source" type="text" maxlength="100" value="<?=e($draft ? (string)($_POST['source'] ?? '') : ($edit['source'] ?? ''))?>">
+<div class="actions"><button><?=e($edit ? ui_text('Видзны') : ui_text('Содтыны'))?></button><?php if($edit):?><a class="button secondary" href="phrases.php"><?=e(ui_text('Выль сёрникузя'))?></a><?php endif?></div></form>
+<?php if($edit):?><form method="post" action="<?=e($editorUrl)?>" class="actions"><input type="hidden" name="csrf" value="<?=e($adminCsrf)?>"><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?=(int)$edit['id']?>"><input type="hidden" name="revision" value="<?=e(pi_revision($edit))?>"><input type="hidden" name="enable" value="<?=$edit['required_times']>0?'0':'1'?>"><button class="secondary"><?=e(ui_text($edit['required_times']>0?'Дугӧдны сетӧм':'Заводитны сетны'))?></button><span class="muted"><?=e(ui_text('Кымын аудиоюӧр колӧ:'))?> <?=(int)$edit['required_times']?>. <?=e(ui_text('Аудиоюӧръяс оз чышкысьны.'))?></span></form><?php endif?>
 </section>
 <section class="card"><h2><?=e(ui_text('Сёрникузяяс'))?></h2><form method="get"><label for="search"><?=e(ui_text('Корсьны текст серти либӧ ӧшмӧс серти'))?></label><input id="search" name="q" type="text" value="<?=e($q)?>" maxlength="200"><div class="actions"><select name="filter"><option value="all"><?=e(ui_text('Ставыс'))?></option><option value="active" <?=$filter==='active'?'selected':''?>><?=e(ui_text('Сетсьӧны лыддьыны'))?></option><option value="disabled" <?=$filter==='disabled'?'selected':''?>><?=e(ui_text('Оз сетсьыны лыддьыны'))?></option></select><button><?=e(ui_text('Корсьны'))?></button></div></form>
 <div class="scroll"><table><thead><tr><th>ID</th><th><?=e(ui_text('Сёрникузя'))?></th><th><?=e(ui_text('Ӧшмӧс'))?></th><th><?=e(ui_text('Колӧ / гижӧма'))?></th><th></th></tr></thead><tbody>
-<?php foreach($rows as $r):?><tr><td><?=(int)$r['id']?></td><td class="text"><?=e($r['text'])?><?php if($r['reserved']):?><br><span class="status"><?=e(ui_text('Ӧні сетӧма лыддьыны'))?></span><?php endif?></td><td><?=e($r['source']??'')?></td><td><?=(int)$r['required_times']?> / <?=(int)$r['recordings']?></td><td><a href="?edit=<?=(int)$r['id']?>"><?=e(ui_text('Вежны'))?></a></td></tr><?php endforeach?>
+<?php foreach($rows as $r):?><tr><td><?=(int)$r['id']?></td><td class="text"><?=e($r['text'])?><?php if($r['reserved']):?><br><span class="status"><?=e(ui_text('Ӧні сетӧма лыддьыны'))?></span><?php endif?></td><td><?=e($r['source']??'')?></td><td><?=(int)$r['required_times']?> / <?=(int)$r['recordings']?></td><td><a href="?edit=<?=(int)$r['id']?>#phrase-editor"><?=e(ui_text('Вежны'))?></a></td></tr><?php endforeach?>
 <?php if(!$rows):?><tr><td colspan="5"><?=e(ui_text('Нинӧм абу аддзӧма.'))?></td></tr><?php endif?></tbody></table></div>
 <p class="muted"><?=e(ui_text('Тані 50 сёрникузяӧдз. «Гижӧма» лыдӧ пырӧны став аудиоюӧръясыс: лӧсяланаӧсь, видлалӧм вылӧ да оз лӧсявны.'))?></p>
 <?php if($more):?><a class="button secondary" href="?<?=e(http_build_query(['q'=>$q,'filter'=>$filter,'after'=>end($rows)['id']]))?>"><?=e(ui_text('Водзӧ →'))?></a><?php endif?></section>
