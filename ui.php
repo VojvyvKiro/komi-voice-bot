@@ -23,7 +23,7 @@ function keyboard(array $rows): array
         static fn(array $row) => array_map(static fn(string $label) => [
             'action' => ['type' => 'text', 'label' => $label], 'color' => match ($label) {
                 'Лэдза' => 'positive',
-                'Заводитны' => 'primary',
+                'Заводитны', 'Тупкыны меню' => 'primary',
                 default => 'secondary',
             },
         ], $row), $rows
@@ -47,16 +47,12 @@ const WEEKLY_ON_LABEL = 'Быд вежон ыстыны юӧр';
 
 function settings_keyboard(bool $weeklyEnabled): array
 {
-    $menu = keyboard([
+    return keyboard([
         ['Прогресс'],
         [$weeklyEnabled ? WEEKLY_OFF_LABEL : WEEKLY_ON_LABEL],
         ['Вежны подув юӧр'],
         ['Тупкыны меню'],
     ]);
-    foreach ([0, 1, 2] as $row) {
-        $menu['buttons'][$row][0]['color'] = 'primary';
-    }
-    return $menu;
 }
 
 function ask_region(int $peerId, bool $canGoBack = false): void
