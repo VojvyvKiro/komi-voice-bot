@@ -22,30 +22,56 @@ function audio_path(string $file): string
     $root = realpath(UPLOAD_DIR);
     $path = $root . '/' . $file;
     if (!$root || realpath($path) !== $path || !is_file($path)) {
-        throw new RuntimeException('Invalid recording path');
+        throw new RuntimeException('Invalid recording path', 404);
     }
     return $path;
 }
 
-function audio_run(array $command): string
+function audio_run(string $input, array $options): string
 {
+    if (!function_exists('proc_open') || !is_executable('/usr/bin/ffmpeg')) {
+        throw new RuntimeException('FFmpeg unavailable', 503);
+    }
+    $command = ['/usr/bin/ffmpeg', '-nostdin', '-v', 'error', '-n', '-threads', '1',
+        '-filter_complex_threads', '1', '-protocol_whitelist', 'file', '-i', $input, ...$options];
     $process = proc_open($command, [
         0 => ['file', '/dev/null', 'r'],
         1 => ['pipe', 'w'],
+        2 => ['redirect', 1],
     ], $pipes);
-    if (!is_resource($process)) throw new RuntimeException('Could not launch audio tool');
+    if (!is_resource($process)) throw new RuntimeException('Could not launch FFmpeg', 503);
     $output = stream_get_contents($pipes[1]);
     fclose($pipes[1]);
-    if (proc_close($process) !== 0) throw new RuntimeException('Audio conversion failed');
-    return trim($output);
+    if (proc_close($process) !== 0) {
+        throw new RuntimeException('FFmpeg: ' . substr(trim($output), -800));
+    }
+    return $output;
 }
 
+// Match the decoded playback timeline even when Ogg container timestamps have an offset.
 function audio_duration(string $path): float
 {
-    $duration = (float)audio_run(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file',
-        '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', $path]);
-    if (!is_finite($duration) || $duration <= 0) throw new RuntimeException('Invalid duration');
+    $progress = audio_run($path, ['-map', '0:a:0', '-af', 'asetpts=N/SR/TB',
+        '-progress', 'pipe:1', '-f', 'null', '-']);
+    if (!preg_match_all('/^out_time_us=(\d+)/m', $progress, $matches)) {
+        throw new RuntimeException('Missing audio duration');
+    }
+    $duration = (float)end($matches[1]) / 1000000;
+    if ($duration <= 0) throw new RuntimeException('Invalid duration');
     return $duration;
+}
+
+function audio_filter(float $start, float $end, float $duration, string $mode): string
+{
+    $ranges = $mode === 'remove' ? [[0, $start], [$end, $duration]] : [[$start, $end]];
+    $parts = [];
+    foreach ($ranges as [$from, $to]) {
+        if ($to <= $from) continue;
+        $parts[] = sprintf('atrim=start=%.6F:end=%.6F,asetpts=N/SR/TB', $from, $to);
+    }
+    if (count($parts) === 1) return '[0:a:0]' . $parts[0] . '[out]';
+    return '[0:a:0]asplit=2[first][last];[first]' . $parts[0] . '[a];[last]' . $parts[1]
+        . '[b];[a][b]concat=n=2:v=0:a=1[out]';
 }
 
 function audio_cleanup(string $file): void
@@ -71,24 +97,35 @@ function audio_delete(int $id, string $version): void
     audio_cleanup($file);
 }
 
-function audio_trim(int $id, string $version, float $start, float $end): array
+function audio_trim(int $id, string $version, float $start, float $end, string $mode): array
 {
     $row = audio_recording($id, $version);
     $input = audio_path($row['file']);
     $duration = audio_duration($input);
-    if (!is_finite($start) || !is_finite($end) || $start < 0 || $end - $start < 0.05
-        || $end > $duration + 0.05 || ($start == 0 && $end >= $duration - 0.01)) {
+    if (!in_array($mode, ['keep', 'remove'], true) || !is_finite($start) || !is_finite($end)
+        || $start < 0 || $end > $duration + 0.05) {
         throw new InvalidArgumentException('Invalid interval');
     }
+    if ($end >= $duration - 0.001) $end = $duration;
+    $selected = $end - $start;
+    $expected = $mode === 'remove' ? $duration - $selected : $selected;
+    if ($selected < 0.0499 || $expected < 0.0499 || $expected >= $duration) {
+        throw new InvalidArgumentException('Invalid interval');
+    }
+    $directory = dirname($input);
+    if (!is_writable($directory)) $directory = realpath(UPLOAD_DIR);
+    if (!$directory || !is_writable($directory)) {
+        throw new RuntimeException('Recording directory is read-only', 507);
+    }
     $name = $row['phrase_id'] . '_' . bin2hex(random_bytes(12)) . '.ogg';
-    $file = dirname($row['file']) === '.' ? $name : dirname($row['file']) . '/' . $name;
-    $output = dirname($input) . '/' . $name;
+    $output = $directory . '/' . $name;
+    $file = substr($output, strlen(realpath(UPLOAD_DIR)) + 1);
     try {
-        audio_run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-n', '-protocol_whitelist', 'file',
-            '-i', $input, '-ss', (string)$start, '-t', (string)($end - $start),
-            '-map', '0:a:0', '-map_metadata', '-1', '-c:a', 'libopus', '-b:a', '96k', $output]);
+        $filter = audio_filter($start, $end, $duration, $mode);
+        audio_run($input, ['-filter_complex', $filter, '-map', '[out]', '-map_metadata', '-1',
+            '-c:a', 'libopus', '-b:a', '96k', '-threads', '1', $output]);
         $seconds = audio_duration($output);
-        if (abs($seconds - ($end - $start)) > 0.1) throw new RuntimeException('Incomplete output');
+        if (abs($seconds - $expected) > 0.05) throw new RuntimeException('Incomplete output');
         queue_locked(function () use ($id, $version, $file, $seconds) {
             audio_recording($id, $version, true);
             db()->prepare("UPDATE recordings SET file=?, duration=?, format='ogg' WHERE id=?")

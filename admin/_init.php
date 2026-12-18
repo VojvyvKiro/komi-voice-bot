@@ -58,7 +58,7 @@ function admin_action_review(): void
             $start = filter_input(INPUT_POST, 'start', FILTER_VALIDATE_FLOAT);
             $end = filter_input(INPUT_POST, 'end', FILTER_VALIDATE_FLOAT);
             if (!is_float($start) || !is_float($end)) throw new InvalidArgumentException();
-            $result = audio_trim($id, $version, $start, $end);
+            $result = audio_trim($id, $version, $start, $end, (string)($_POST['mode'] ?? 'keep'));
             header('Content-Type: application/json');
             echo json_encode($result, JSON_THROW_ON_ERROR);
             exit;
@@ -69,8 +69,9 @@ function admin_action_review(): void
             http_response_code(422);
             exit(e(ui_text('Бӧрйы аудиоюӧрлысь юкӧн.')));
         } catch (Throwable $error) {
-            error_log('Audio edit: ' . $error->getMessage());
-            http_response_code(500);
+            error_log('Audio edit: #' . $id . ' ' . $error->getMessage());
+            $code = $error instanceof RuntimeException ? $error->getCode() : 0;
+            http_response_code(in_array($code, [404, 503, 507], true) ? $code : 500);
             exit(e(ui_text('Эз артмы вежны аудиоюӧрсӧ.')));
         }
     }
