@@ -30,10 +30,18 @@ function participation_command(array $s, string $text): bool
     if ($text === 'Прогресс' || $text === '/progress') {
         $p = speaker_progress($id);
         $reply = "Талун кежлӧ прогрессыд:\nТалун гижин: {$p['today']} Ставыс: {$p['total']}";
-    } elseif (in_array($text, ['Меню', '/menu', '/settings', 'Ладмӧдӧм'], true)) {
+    } elseif ($text === '/settings') {
+        // Explicit recovery command for clients that ignore keyboard edits.
         $inSettings = true;
         speaker_update($id, ['state' => 'settings']);
         $reply = $weeklyStatus($weeklyEnabled);
+    } elseif (in_array($text, ['Меню', '/menu', 'Ладмӧдӧм'], true)) {
+        if (vk_replace_keyboard($peer, settings_keyboard($weeklyEnabled))) {
+            speaker_update($id, ['state' => 'settings']);
+        } else {
+            error_log('Menu: VK could not update the existing keyboard');
+        }
+        return true;
     } elseif (in_array($command, [WEEKLY_ON_LABEL, WEEKLY_OFF_LABEL, '/weekly on', '/weekly off'], true)) {
         $weeklyEnabled = $command === WEEKLY_ON_LABEL || $command === '/weekly on';
         speaker_update($id, ['weekly_enabled' => (int)$weeklyEnabled]);
