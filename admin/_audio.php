@@ -106,10 +106,10 @@ function audio_trim(int $id, string $version, float $start, float $end, string $
         || $start < 0 || $end > $duration + 0.05) {
         throw new InvalidArgumentException('Invalid interval');
     }
-    if ($end >= $duration - 0.001) $end = $duration;
+    if ($end >= round($duration, 3)) $end = $duration;
     $selected = $end - $start;
     $expected = $mode === 'remove' ? $duration - $selected : $selected;
-    if ($selected < 0.0499 || $expected < 0.0499 || $expected >= $duration) {
+    if ($selected <= 0 || $expected < 0.0499 || $expected >= $duration) {
         throw new InvalidArgumentException('Invalid interval');
     }
     $directory = dirname($input);

@@ -132,14 +132,21 @@ $dialectLabels = [
   .save { background: #2b5f9e; color: #fff; }
   .audio-meta { display:flex; align-items:center; justify-content:space-between; color:#667; font-size:11px; }
   .trim-link { border:0; background:transparent; color:#2b5f9e; cursor:pointer; padding:5px; }
-  #trim { border:0; border-radius:12px; width:min(540px,85vw); color:inherit; padding:22px; }
+  #trim { border:0; border-radius:12px; width:min(760px,85vw); color:inherit; padding:22px; }
   #trim::backdrop { background:#14203180; }
   #trim h2 { font-size:18px; margin:0 0 12px; }
+  #trim .zoom-tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  #trim .zoom-tools button { min-width:38px; min-height:36px; background:#e9eff7; color:#204870; font-weight:600; }
+  #trim .zoom-tools button:nth-child(-n+2) { font-size:18px; }
+  #trim .window-play { margin-left:auto; }
+  #trim .scale { color:#41536a; font-size:13px; }
+  #trim .ruler { display:flex; justify-content:space-between; color:#536375; font:12px monospace; margin-bottom:4px; }
   #trim .wave { position:relative; overflow:hidden; }
   #trim .playhead { position:absolute; inset:0 auto 0 0; width:3px; background:#141928; box-shadow:0 0 0 1px white; pointer-events:none; }
   #trim select { padding:6px; border:1px solid #abb8ca; border-radius:5px; font:inherit; }
   #trim output { margin-left:auto; font-variant-numeric:tabular-nums; }
-  #trim canvas { display:block; width:100%; height:120px; cursor:ew-resize; touch-action:none; }
+  #trim canvas { display:block; width:100%; height:150px; cursor:crosshair; touch-action:none; }
+  #trim .pan { width:100%; margin:6px 0 0; padding:0; accent-color:#2b5f9e; }
   #trim input { width:86px; padding:5px; }
   #trim .tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
   #trim [role=alert] { color:#a22; }

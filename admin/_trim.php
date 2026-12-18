@@ -1,10 +1,19 @@
 <dialog id="trim" aria-labelledby="trim-title">
   <h2 id="trim-title"><?=e(ui_text('Аудиоюӧр вежӧм'))?> · <span></span></h2>
   <p class="caption"></p>
+  <div class="zoom-tools">
+    <button class="btn" type="button" aria-label="<?=e(ui_text('Чинтыны'))?>">−</button>
+    <button class="btn" type="button" aria-label="<?=e(ui_text('Ыдждӧдны'))?>">+</button>
+    <button class="btn" type="button" title="<?=e(ui_text('Ставыс'))?>">1×</button>
+    <span class="scale"></span>
+    <button class="btn window-play" type="button"><?=e(ui_text('Кывзыны тыдалана юкӧнсӧ'))?></button>
+  </div>
+  <div class="ruler" aria-hidden="true"></div>
   <div class="wave">
     <canvas width="1080" height="240"></canvas>
     <div class="playhead" hidden></div>
   </div>
+  <input class="pan" type="range" min="0" step="1" value="0" aria-label="<?=e(ui_text('Аудиоюӧр кузя вуджӧм'))?>">
   <div class="tools">
     <select aria-label="<?=e(ui_text('Лӧсьӧдны'))?>">
       <option value="keep"><?=e(ui_text('Кольны бӧрйӧм юкӧнсӧ'))?></option>
@@ -28,15 +37,22 @@
   const dialog = document.querySelector('#trim');
   const canvas = dialog.querySelector('canvas');
   const pen = canvas.getContext('2d');
-  const [start, end] = dialog.querySelectorAll('input');
-  const [play, save, cancel] = dialog.querySelectorAll('button');
+  const [start, end] = dialog.querySelectorAll('input[type=number]');
+  const [play, save, cancel] = dialog.querySelectorAll('.tools button');
+  const [minus, plus, reset, preview] = dialog.querySelectorAll('.zoom-tools button');
+  const scale = dialog.querySelector('.scale');
+  const ruler = dialog.querySelector('.ruler');
+  const pan = dialog.querySelector('.pan');
+  const previewLabel = preview.textContent;
+  // Viewport in milliseconds. Selection and playback stay in source time (seconds).
+  let origin = 0, span = 0, total = 0, anchor = 0, pointerX = 0;
   const error = dialog.querySelector('[role=alert]');
   const listen = play.textContent;
   const mode = dialog.querySelector('select');
   const head = dialog.querySelector('.playhead');
   const timer = dialog.querySelector('output');
   let context, buffer, cell, handle, version, request, frame;
-  let sources = [];
+  let sources = [], playingButton;
   let saving = false;
 
   document.querySelectorAll('[value="delete_audio"]').forEach(button => {
@@ -67,6 +83,7 @@
     sources = [];
     head.hidden = true;
     play.textContent = listen;
+    preview.textContent = previewLabel;
   }
 
   function draw() {
@@ -75,7 +92,7 @@
     const b = end.valueAsNumber;
     pen.fillStyle = '#edf1f6';
     pen.fillRect(0, 0, width, height);
-    play.disabled = !buffer || saving || a < 0 || b > Number(end.max) || !(b - a >= 0.0499);
+    play.disabled = !buffer || saving || a < 0 || b > Number(end.max) || !(b > a);
     const remove = mode.value === 'remove';
     const result = remove ? Number(end.max) - (b - a) : b - a;
     if (result < 0.0499) play.disabled = true;
@@ -85,10 +102,31 @@
     if (!play.disabled) displayTime(0, result);
     start.disabled = end.disabled = saving || !buffer;
     cancel.disabled = saving;
-    if (!buffer) return;
+    minus.disabled = reset.disabled = saving || span >= total;
+    plus.disabled = saving || span <= 100;
+    pan.hidden = span >= total;
+    pan.disabled = saving;
+    preview.disabled = saving || !buffer;
+    if (!buffer) {
+      ruler.textContent = scale.textContent = '';
+      return;
+    }
+    pan.max = total - span;
+    pan.value = origin;
+    scale.textContent = Number((total / span).toFixed(1)) + '×';
+    const ticks = [];
+    for (let i = 0; i <= 4; i++) {
+      const label = document.createElement('span');
+      label.textContent = ((origin + i * span / 4) / 1000).toFixed(3);
+      ticks.push(label);
+    }
+    ruler.replaceChildren(...ticks);
     const samples = buffer.getChannelData(0);
-    const left = width * a / buffer.duration;
-    const right = width * b / buffer.duration;
+    const left = width * (a * 1000 - origin) / span;
+    const right = width * (b * 1000 - origin) / span;
+    const first = Math.floor(origin * buffer.sampleRate / 1000);
+    const last = origin + span === total ? samples.length : Math.floor((origin + span) * buffer.sampleRate / 1000);
+    const stride = (last - first) / width;
     if (remove) {
       pen.fillStyle = '#d2e6ff';
       pen.fillRect(0, 0, width, height);
@@ -96,9 +134,9 @@
     pen.fillStyle = remove ? '#ffe4df' : '#d2e6ff';
     pen.fillRect(left, 0, right - left, height);
     for (let x = 0; x < width; x++) {
-      const limit = Math.floor((x + 1) * samples.length / width);
+      const limit = first + Math.floor((x + 1) * stride);
       let peak = 0;
-      for (let i = Math.floor(x * samples.length / width); i < limit; i++) {
+      for (let i = first + Math.floor(x * stride); i < limit; i++) {
         peak = Math.max(peak, Math.abs(samples[i]));
       }
       const h = Math.max(2, peak * height);
@@ -110,35 +148,83 @@
     for (const x of [left, right]) pen.fillRect(x - 4, 0, 8, height);
   }
 
-  function move(event) {
-    if (!buffer || saving) return;
-    const box = canvas.getBoundingClientRect();
-    const time = (event.clientX - box.left) / box.width * buffer.duration;
-    if (event.type === 'pointerdown') {
-      canvas.setPointerCapture(event.pointerId);
-      handle = Math.abs(time - start.value) <= Math.abs(time - end.value) ? start : end;
-    }
-    if (!canvas.hasPointerCapture(event.pointerId)) return;
-    stop();
-    const lower = handle === start ? 0 : Number(start.value) + 0.051;
-    const upper = handle === end ? Number(end.max) : Number(end.value) - 0.051;
-    handle.value = Math.max(lower, Math.min(upper, time)).toFixed(3);
+  function setView(left, size) {
+    span = Math.min(total, Math.max(100, Math.round(size)));
+    origin = Math.max(0, Math.min(total - span, Math.round(left)));
     draw();
   }
-  canvas.onpointerdown = canvas.onpointermove = move;
+
+  function zoom(factor, fraction) {
+    if (!buffer || saving) return;
+    const size = Math.min(total, Math.max(100, Math.round(span * factor)));
+    const middle = (start.valueAsNumber + end.valueAsNumber) * 500;
+    if (fraction === undefined && factor < 1 && (end.value - start.value) * 1000 < span && middle >= origin && middle <= origin + span) {
+      setView(middle - size / 2, size);
+    } else {
+      setView(origin + (span - size) * (fraction ?? 0.5), size);
+    }
+  }
+
+  plus.onclick = () => zoom(0.5);
+  minus.onclick = () => zoom(2);
+  reset.onclick = () => setView(0, total);
+  pan.oninput = () => setView(Number(pan.value), span);
+  canvas.addEventListener('wheel', event => {
+    if (!buffer || saving || !event.deltaY) return;
+    event.preventDefault();
+    const box = canvas.getBoundingClientRect();
+    zoom(event.deltaY < 0 ? 0.5 : 2, (event.clientX - box.left) / box.width);
+  }, {passive:false});
+
+  function move(event) {
+    if (!buffer || saving || !event.isPrimary) return;
+    const box = canvas.getBoundingClientRect();
+    const fraction = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    const time = Math.round(origin + fraction * span);
+    if (event.type === 'pointerdown') {
+      if (event.button !== 0) return;
+      canvas.setPointerCapture(event.pointerId);
+      stop();
+      pointerX = event.clientX;
+      anchor = time;
+      const a = Math.abs(time - start.value * 1000);
+      const b = Math.abs(time - end.value * 1000);
+      handle = Math.min(a, b) * box.width / span <= 10 ? (a <= b ? start : end) : null;
+      return;
+    }
+    if (!canvas.hasPointerCapture(event.pointerId)) return;
+    if (!handle && Math.abs(event.clientX - pointerX) < 2) {
+      if (event.type !== 'pointerup') return;
+      handle = Math.abs(time - start.value * 1000) <= Math.abs(time - end.value * 1000) ? start : end;
+    }
+    if (handle === start) {
+      start.value = Math.max(0, Math.min(time, Math.round(end.value * 1000) - 1)) / 1000;
+    } else if (handle === end) {
+      end.value = Math.min(total, Math.max(time, Math.round(start.value * 1000) + 1)) / 1000;
+    } else {
+      start.value = Math.min(anchor, time) / 1000;
+      end.value = Math.max(anchor, time) / 1000;
+    }
+    draw();
+  }
+  canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = move;
   mode.onchange = start.oninput = end.oninput = () => {
     stop();
     error.textContent = '';
     draw();
   };
-  play.onclick = () => {
+  play.onclick = () => playRanges(segments(), play);
+  preview.onclick = () => playRanges([[origin / 1000, (origin + span) / 1000]], preview);
+
+  function playRanges(ranges, button) {
     if (sources.length) {
+      const same = button === playingButton;
       stop();
       draw();
-      return;
+      if (same) return;
     }
+    playingButton = button;
     context.resume();
-    const ranges = segments();
     const began = context.currentTime;
     let length = 0;
     for (const [from, to] of ranges) {
@@ -153,14 +239,18 @@
       stop();
       displayTime(length, length);
     };
-    play.textContent = uiText('Сувтӧдны');
+    button.textContent = uiText('Сувтӧдны');
     head.hidden = false;
     function tick() {
       const elapsed = Math.min(length, context.currentTime - began);
       let offset = elapsed;
       for (const [from, to] of ranges) {
         if (offset < to - from || to === ranges.at(-1)[1]) {
-          head.style.left = (100 * (from + offset) / buffer.duration) + '%';
+          const position = (from + offset) * 1000;
+          if (position < origin || position > origin + span) {
+            setView(position - span * 0.1, span);
+          }
+          head.style.left = (100 * (position - origin) / span) + '%';
           break;
         }
         offset -= to - from;
@@ -169,7 +259,7 @@
       frame = requestAnimationFrame(tick);
     }
     tick();
-  };
+  }
   cancel.onclick = () => dialog.close();
   dialog.oncancel = event => { if (saving) event.preventDefault(); };
   dialog.onclose = () => {
@@ -190,6 +280,7 @@
     mode.value = 'keep';
     start.value = end.value = '';
     buffer = null;
+    origin = span = total = 0;
     draw();
     dialog.showModal();
     request = new AbortController();
@@ -201,6 +292,7 @@
       const decoded = await context.decodeAudioData(await response.arrayBuffer());
       if (signal.aborted) return;
       buffer = decoded;
+      span = total = Math.round(decoded.duration * 1000);
       start.value = 0;
       start.max = end.max = end.value = decoded.duration.toFixed(3);
       error.textContent = '';
