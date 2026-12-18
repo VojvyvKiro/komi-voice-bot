@@ -46,6 +46,34 @@ function admin_action_review(): void
         http_response_code(403);
         exit('Обновите страницу и повторите действие.');
     }
+    $action = $_POST['action'] ?? '';
+    if (in_array($action, ['trim_audio', 'delete_audio'], true)) {
+        $id = (int)($_POST['recording_id'] ?? 0);
+        $version = (string)($_POST['audio_version'] ?? '');
+        try {
+            if ($action === 'delete_audio') {
+                audio_delete($id, $version);
+                return;
+            }
+            $start = filter_input(INPUT_POST, 'start', FILTER_VALIDATE_FLOAT);
+            $end = filter_input(INPUT_POST, 'end', FILTER_VALIDATE_FLOAT);
+            if (!is_float($start) || !is_float($end)) throw new InvalidArgumentException();
+            $result = audio_trim($id, $version, $start, $end);
+            header('Content-Type: application/json');
+            echo json_encode($result, JSON_THROW_ON_ERROR);
+            exit;
+        } catch (DomainException $error) {
+            http_response_code(409);
+            exit(e(ui_text('Аудиоюӧрыс вежсьӧма. Восьты листбоксӧ выльысь.')));
+        } catch (InvalidArgumentException $error) {
+            http_response_code(422);
+            exit(e(ui_text('Бӧрйы аудиоюӧрлысь юкӧн.')));
+        } catch (Throwable $error) {
+            error_log('Audio edit: ' . $error->getMessage());
+            http_response_code(500);
+            exit(e(ui_text('Эз артмы вежны аудиоюӧрсӧ.')));
+        }
+    }
     if (($_POST['action'] ?? '') === 'save_transcript') {
         require_once __DIR__ . '/_transcripts.php';
         try {

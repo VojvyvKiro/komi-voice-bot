@@ -4,23 +4,28 @@
  */
 require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/_ui_text.php';
+require_once __DIR__ . '/_audio.php';
 
 // ── Действия (POST) ─────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     admin_action_review();
     if (($_POST['action'] ?? '') === 'save_transcript' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json') {
-        $st = db()->prepare('SELECT r.transcript, p.text AS original FROM recordings r JOIN phrases p ON p.id = r.phrase_id WHERE r.id = ?');
+        $st = db()->prepare('SELECT r.file, r.status, r.transcript, p.text AS original FROM recordings r JOIN phrases p ON p.id = r.phrase_id WHERE r.id = ?');
         $st->execute([(int)$_POST['recording_id']]);
         $saved = $st->fetch();
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['text' => $saved['transcript'], 'original' => $saved['original'],
+        echo json_encode(['audioFile' => $saved['file'], 'audioVersion' => audio_version($saved), 'text' => $saved['transcript'], 'original' => $saved['original'],
             'version' => hash('sha256', $saved['transcript'])], JSON_THROW_ON_ERROR);
         exit;
     }
     $returnStatus = $_POST['return_status'] ?? 'uploaded';
     if (!in_array($returnStatus, ['uploaded', 'approved', 'rejected', 'all'], true)) $returnStatus = 'uploaded';
     $returnPage = max(1, (int)($_POST['return_page'] ?? 1));
-    header('Location: index.php?status=' . $returnStatus . '&page=' . $returnPage . '#recording-' . (int)($_POST['recording_id'] ?? 0));
+    $anchor = (int)($_POST['recording_id'] ?? 0);
+    if (($_POST['action'] ?? '') === 'delete_audio') {
+        $anchor = (int)($_POST['neighbor'] ?? 0);
+    }
+    header('Location: index.php?status=' . $returnStatus . '&page=' . $returnPage . '#recording-' . $anchor, true, 303);
     exit;
 }
 
@@ -125,6 +130,16 @@ $dialectLabels = [
   .original-text { display: block; margin-top: 8px; color: #667; }
   .original-text[hidden] { display: none; }
   .save { background: #2b5f9e; color: #fff; }
+  .audio-meta { display:flex; align-items:center; justify-content:space-between; color:#667; font-size:11px; }
+  .trim-link { border:0; background:transparent; color:#2b5f9e; cursor:pointer; padding:5px; }
+  #trim { border:0; border-radius:12px; width:min(540px,85vw); color:inherit; padding:22px; }
+  #trim::backdrop { background:#14203180; }
+  #trim h2 { font-size:18px; margin:0 0 12px; }
+  #trim canvas { width:100%; height:120px; cursor:ew-resize; touch-action:none; }
+  #trim input { width:86px; padding:5px; }
+  #trim .tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
+  #trim [role=alert] { color:#a22; }
+  #trim button:disabled { opacity:.5; }
 </style>
 </head>
 <body>
@@ -153,13 +168,15 @@ $dialectLabels = [
 <?php if (!$rows): ?>
   <tr><td colspan="8"><?=e(ui_text('Аудиоюӧръяс абуӧсь.'))?></td></tr>
 <?php endif; ?>
-<?php foreach ($rows as $r): ?>
+<?php foreach ($rows as $i => $r): ?>
   <?php $recordingText = $r['transcript'] ?? $r['phrase_text']; ?>
   <tr id="recording-<?= (int)$r['id'] ?>">
     <td><?= (int)$r['id'] ?></td>
-    <td>
+    <td class="audio-cell">
       <audio controls preload="none" src="audio.php?f=<?= rawurlencode($r['file']) ?>"></audio>
-      <div style="font-size:11px;color:#888"><?= e($r['file']) ?> (<?= (float)$r['duration'] ?> <?=e(ui_text('сек.'))?>)</div>
+      <div class="audio-meta"><span><?= e($r['file']) ?> (<?= (float)$r['duration'] ?> <?=e(ui_text('сек.'))?>)</span>
+        <button type="button" class="trim-link"><?=e(ui_text('Кӧртавны'))?></button>
+      </div>
     </td>
     <td style="max-width:320px">
       <details class="edit-text">
@@ -188,13 +205,19 @@ $dialectLabels = [
     <td><span class="badge <?= e($r['status']) ?>"><?= e($statusLabels[$r['status']] ?? $r['status']) ?></span></td>
     <td><?= e(admin_time($r['created_ts'])) ?></td>
     <td>
-        <form method="post">
+        <form method="post" class="review">
+          <input type="hidden" name="audio_version" value="<?=audio_version($r)?>">
           <input type="hidden" name="csrf" value="<?= e($adminCsrf) ?>">
           <input type="hidden" name="recording_id" value="<?= (int)$r['id'] ?>">
           <input type="hidden" name="return_status" value="<?= e($onlyStatus) ?>">
           <input type="hidden" name="return_page" value="<?=$page?>">
           <button class="btn ok" name="action" value="approve"><?=e(ui_text('Лӧсялӧ'))?></button>
-          <button class="btn rej" name="action" value="reject"><?=e(ui_text('Оз лӧсяв'))?></button>
+          <?php if ($onlyStatus === 'rejected'): ?>
+            <input type="hidden" name="neighbor" value="<?=(int)($rows[$i+1]['id'] ?? $rows[$i-1]['id'] ?? 0)?>">
+            <button class="btn rej" name="action" value="delete_audio" disabled><?=e(ui_text('Чышкыны'))?></button>
+          <?php else: ?>
+            <button class="btn rej" name="action" value="reject"><?=e(ui_text('Оз лӧсяв'))?></button>
+          <?php endif ?>
         </form>
 
     </td>
@@ -232,6 +255,10 @@ document.querySelectorAll('.edit-text').forEach(editor => {
       input.defaultValue = input.value = saved.text;
       summary.textContent = saved.text;
       form.elements.text_version.value = saved.version;
+      const currentFile = new URL(row.querySelector('audio').src).searchParams.get('f');
+      if (currentFile === saved.audioFile) {
+        row.querySelector('[name=audio_version]').value = saved.audioVersion;
+      }
       editor.nextElementSibling.hidden = saved.text === saved.original;
       editor.open = false;
       summary.focus({preventScroll: true});
@@ -247,5 +274,6 @@ document.querySelectorAll('.edit-text').forEach(editor => {
   });
 });
 </script>
+<?php require __DIR__ . '/_trim.php'; ?>
 </body>
 </html>

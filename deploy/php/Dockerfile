@@ -2,7 +2,7 @@ FROM php:8.3-apache-bookworm
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-       libonig-dev libcurl4-openssl-dev \
+       ffmpeg libonig-dev libcurl4-openssl-dev \
     && docker-php-ext-install -j1 pdo_mysql mbstring curl \
     && rm -rf /var/lib/apt/lists/*
 
