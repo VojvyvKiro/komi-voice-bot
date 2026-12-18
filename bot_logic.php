@@ -51,10 +51,10 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
     if ($text === 'Заводитны') $text = '/start';
     if (in_array($text, ['Сет мӧд фраза', 'Водзӧ'], true)) $text = '/skip';
     if (in_array($text, ['Чышкыны', 'Лыддьыны выльысь', 'Выльысь'], true)) $text = '/undo';
-    if (in_array($text, ['Бӧр', 'Шӧр менюӧ'], true) && (int)$speaker['consent'] === 1
+    if (in_array($text, ['Бӧр', 'Шӧр менюӧ', 'Тупкыны меню'], true) && (int)$speaker['consent'] === 1
         && in_array($state, ['settings', 'active', 'waiting'], true)) {
         $payload = is_string($msg['payload'] ?? null) ? json_decode($msg['payload'], true) : [];
-        if ($text === 'Шӧр менюӧ' || $state === 'settings' || ($payload['action'] ?? '') === 'leave_settings') {
+        if ($text !== 'Бӧр' || $state === 'settings' || ($payload['action'] ?? '') === 'leave_settings') {
             speaker_update($id, ['state' => 'active']);
             assign_next_phrase($id, $peerId, false);
             return;
@@ -158,7 +158,7 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
         }
         vk_send($peerId, $result === 'unavailable'
             ? 'Аудиоюӧрыс бракын. Тайӧ сёрникузясӧ ӧні оз позь гижны выльысь. Видзӧдлы сёрӧнджык: /undo.'
-            : 'Чышкан аудиоюӧр абу.', $state === 'settings' ? settings_keyboard() : active_keyboard($peerId));
+            : 'Чышкан аудиоюӧр абу.', $state === 'settings' ? settings_keyboard((bool)$speaker['weekly_enabled']) : active_keyboard($peerId));
         return;
     }
     if ($state === 'settings') speaker_update($id, ['state' => 'active']);

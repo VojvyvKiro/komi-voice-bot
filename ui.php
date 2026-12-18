@@ -42,15 +42,20 @@ function active_keyboard(int $peerId): array
     return $keys;
 }
 
-function settings_keyboard(): array
+const WEEKLY_OFF_LABEL = 'Оз ков уськӧдны тӧд вылӧ';
+const WEEKLY_ON_LABEL = 'Быд вежон ыстыны юӧр';
+
+function settings_keyboard(bool $weeklyEnabled): array
 {
     $menu = keyboard([
-        ['Вежны подув юӧр'],
         ['Прогресс'],
-        ['Шӧр менюӧ'],
+        [$weeklyEnabled ? WEEKLY_OFF_LABEL : WEEKLY_ON_LABEL],
+        ['Вежны подув юӧр'],
+        ['Тупкыны меню'],
     ]);
-    $menu['buttons'][0][0]['color'] = 'primary';
-    $menu['buttons'][1][0]['color'] = 'primary';
+    foreach ([0, 1, 2] as $row) {
+        $menu['buttons'][$row][0]['color'] = 'primary';
+    }
     return $menu;
 }
 

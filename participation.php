@@ -23,27 +23,26 @@ function participation_command(array $s, string $text): bool
 {
     $id = (int)$s['id'];
     $peer = (int)$s['vk_id'];
-    $parts = preg_split('/\s+/u', trim($text), 2);
-    $arg = $parts[1] ?? '';
+    $weeklyEnabled = (bool)$s['weekly_enabled'];
     $inSettings = $s['state'] === 'settings';
+    $weeklyStatus = static fn(bool $enabled) => 'Быд вежонся казьтӧд: ' . ($enabled ? 'Лэдзӧма.' : 'Тупкӧма.');
+    $command = preg_replace('/\s+/u', ' ', trim($text));
     if ($text === 'Прогресс' || $text === '/progress') {
         $p = speaker_progress($id);
         $reply = "Талун кежлӧ прогрессыд:\nТалун гижин: {$p['today']} Ставыс: {$p['total']}";
     } elseif (in_array($text, ['Меню', '/menu', '/settings', 'Ладмӧдӧм'], true)) {
         $inSettings = true;
         speaker_update($id, ['state' => 'settings']);
-        $reply = "Быд вежонся казьтӧд: " . ($s['weekly_enabled'] ? 'ӧзтӧма' : 'кусӧдӧма')
-            . ". /weekly off — кусӧдны, /weekly on — ӧзтыны.";
-    } elseif ($parts[0] === '/weekly') {
-        if (in_array($arg, ['on','off'], true)) {
-            speaker_update($id, ['weekly_enabled' => (int)($arg === 'on')]);
-            $reply = $arg === 'on' ? 'Казьтышта вежонын ӧтчыд.' : 'Казьтыштӧмъяс кусӧдӧма.';
-        } else {
-            $reply = '/weekly on — казьтыштны вежонын ӧтчыд. /weekly off — кусӧдны.';
-        }
+        $reply = $weeklyStatus($weeklyEnabled);
+    } elseif (in_array($command, [WEEKLY_ON_LABEL, WEEKLY_OFF_LABEL, '/weekly on', '/weekly off'], true)) {
+        $weeklyEnabled = $command === WEEKLY_ON_LABEL || $command === '/weekly on';
+        speaker_update($id, ['weekly_enabled' => (int)$weeklyEnabled]);
+        $reply = $weeklyStatus($weeklyEnabled);
+    } elseif ($command === '/weekly' || str_starts_with($command, '/weekly ')) {
+        $reply = $weeklyStatus($weeklyEnabled) . "\n/weekly on — Лэдзӧма\n/weekly off — Тупкӧма";
     } else {
         return false;
     }
-    vk_send($peer, $reply, $inSettings ? settings_keyboard() : active_keyboard($peer));
+    vk_send($peer, $reply, $inSettings ? settings_keyboard($weeklyEnabled) : active_keyboard($peer));
     return true;
 }
