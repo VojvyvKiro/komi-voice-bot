@@ -45,8 +45,8 @@ function active_keyboard(int $peerId): array
 function settings_keyboard(): array
 {
     return keyboard([
-        ['Вежны подув юӧр', 'Рейтинг'],
-        ['Прогресс', 'Шӧр менюӧ'],
+        ['Вежны подув юӧр', 'Прогресс'],
+        ['Шӧр менюӧ'],
     ]);
 }
 

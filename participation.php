@@ -19,24 +19,6 @@ function participation_send(int $peer, string $text, string $key): array
     return vk_call('messages.send', ['user_id' => $peer, 'message' => $text, 'random_id' => $randomId]);
 }
 
-function speaker_rating(int $id): string
-{
-    $rows = db()->query("SELECT speaker_id, COUNT(*) AS total FROM recordings
-        WHERE status='approved' GROUP BY speaker_id ORDER BY total DESC, speaker_id")->fetchAll();
-    $lines = ['Рейтинг · Лӧсялана аудиоюӧръяс'];
-    $previous = null;
-    $personal = 'Тэнад лӧсялана аудиоюӧръяс абуӧсь на.';
-    foreach ($rows as $index => $row) {
-        $total = (int)$row['total'];
-        if ($total !== $previous) $rank = $index + 1;
-        $previous = $total;
-        $mine = (int)$row['speaker_id'] === $id;
-        if ($mine) $personal = "Тэнад местаыд: $rank · $total";
-        if ($index < 10) $lines[] = "$rank. $total" . ($mine ? ' (тэ)' : '');
-    }
-    return implode("\n", $lines) . "\n\n" . $personal;
-}
-
 function participation_command(array $s, string $text): bool
 {
     $id = (int)$s['id'];
@@ -47,8 +29,6 @@ function participation_command(array $s, string $text): bool
     if ($text === 'Прогресс' || $text === '/progress') {
         $p = speaker_progress($id);
         $reply = "Талун кежлӧ прогрессыд:\nТалун гижин: {$p['today']} Ставыс: {$p['total']}";
-    } elseif (in_array($text, ['Рейтинг', '/rating'], true)) {
-        $reply = speaker_rating($id);
     } elseif (in_array($text, ['Меню', '/menu', '/settings', 'Ладмӧдӧм'], true)) {
         $inSettings = true;
         speaker_update($id, ['state' => 'settings']);

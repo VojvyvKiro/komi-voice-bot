@@ -81,7 +81,7 @@ function bot_dialog(array $speaker, array $msg, string $eventKey): void
     }
     if ($state === 'settings' && $text === '/help') $text = '/settings';
     if ($text === '/help') {
-        vk_send($peerId, "/start — заводитны / водзӧ\n/skip — мӧд сёрникузя\n/region — чужан район\n/progress — Прогресс\n/menu — Меню\n/rating — Рейтинг\n/undo — Лыддьыны выльысь\n\n" .
+        vk_send($peerId, "/start — заводитны / водзӧ\n/skip — мӧд сёрникузя\n/region — чужан район\n/progress — Прогресс\n/menu — Меню\n/undo — Лыддьыны выльысь\n\n" .
             "Лыддьы сёрникузясӧ да ысты аудиоюӧрӧн.",
             (int)$speaker['consent'] === 1 ? active_keyboard($peerId) : keyboard([['Заводитны']]));
         return;
