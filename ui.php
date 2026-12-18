@@ -44,10 +44,14 @@ function active_keyboard(int $peerId): array
 
 function settings_keyboard(): array
 {
-    return keyboard([
-        ['Вежны подув юӧр', 'Прогресс'],
+    $menu = keyboard([
+        ['Вежны подув юӧр'],
+        ['Прогресс'],
         ['Шӧр менюӧ'],
     ]);
+    $menu['buttons'][0][0]['color'] = 'primary';
+    $menu['buttons'][1][0]['color'] = 'primary';
+    return $menu;
 }
 
 function ask_region(int $peerId, bool $canGoBack = false): void
