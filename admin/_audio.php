@@ -97,19 +97,19 @@ function audio_delete(int $id, string $version): void
     audio_cleanup($file);
 }
 
-function audio_trim(int $id, string $version, float $start, float $end, string $mode): array
+function audio_trim(int $id, string $version, float $start, float $end, string $mode, int $gainDb = 0): array
 {
     $row = audio_recording($id, $version);
     $input = audio_path($row['file']);
     $duration = audio_duration($input);
-    if (!in_array($mode, ['keep', 'remove'], true) || !is_finite($start) || !is_finite($end)
+    if ($gainDb < 0 || $gainDb > 24 || !in_array($mode, ['keep', 'remove'], true) || !is_finite($start) || !is_finite($end)
         || $start < 0 || $end > $duration + 0.05) {
         throw new InvalidArgumentException('Invalid interval');
     }
     if ($end >= round($duration, 3)) $end = $duration;
     $selected = $end - $start;
     $expected = $mode === 'remove' ? $duration - $selected : $selected;
-    if ($selected <= 0 || $expected < 0.0499 || $expected >= $duration) {
+    if ($selected <= 0 || $expected < 0.0499 || ($expected >= $duration && $gainDb === 0)) {
         throw new InvalidArgumentException('Invalid interval');
     }
     $directory = dirname($input);
@@ -122,7 +122,12 @@ function audio_trim(int $id, string $version, float $start, float $end, string $
     $file = substr($output, strlen(realpath(UPLOAD_DIR)) + 1);
     try {
         $filter = audio_filter($start, $end, $duration, $mode);
-        audio_run($input, ['-filter_complex', $filter, '-map', '[out]', '-map_metadata', '-1',
+        $outputLabel = '[out]';
+        if ($gainDb > 0) {
+            $filter .= ";[out]volume={$gainDb}dB,alimiter=limit=0.89:level=0:latency=1[boosted]";
+            $outputLabel = '[boosted]';
+        }
+        audio_run($input, ['-filter_complex', $filter, '-map', $outputLabel, '-map_metadata', '-1',
             '-c:a', 'libopus', '-b:a', '96k', '-threads', '1', $output]);
         $seconds = audio_duration($output);
         if (abs($seconds - $expected) > 0.05) throw new RuntimeException('Incomplete output');

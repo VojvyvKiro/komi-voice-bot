@@ -1,5 +1,6 @@
 <dialog id="trim" aria-labelledby="trim-title">
   <h2 id="trim-title"><?=e(ui_text('Аудиоюӧр вежӧм'))?> · <span></span></h2>
+  <button class="btn close-editor" type="button" aria-label="<?=e(ui_text('Пӧдлавны'))?>">×</button>
   <p class="caption"></p>
   <div class="zoom-tools">
     <button class="btn" type="button" aria-label="<?=e(ui_text('Чинтыны'))?>">−</button>
@@ -25,11 +26,14 @@
     <label><?=e(ui_text('Заводитчӧм'))?> <input type="number" min="0" step="0.001" required> <?=e(ui_text('сек.'))?></label>
     <label><?=e(ui_text('Пом'))?> <input type="number" min="0" step="0.001" required> <?=e(ui_text('сек.'))?></label>
   </div>
+  <label class="gain"><?=e(ui_text('Горалуныс'))?>
+    <input type="range" min="0" max="24" step="1" value="0">
+    <span>0 dB</span>
+  </label>
   <p role="alert"></p>
   <div class="tools">
     <button class="btn play"><?=e(ui_text('Кывзыны'))?></button>
     <button class="btn save"><?=e(ui_text('Видзны'))?></button>
-    <button class="btn cancel"><?=e(ui_text('Бӧр'))?></button>
   </div>
 </dialog>
 <script>
@@ -38,7 +42,11 @@
   const canvas = dialog.querySelector('canvas');
   const pen = canvas.getContext('2d');
   const [start, end] = dialog.querySelectorAll('input[type=number]');
-  const [play, save, cancel] = dialog.querySelectorAll('.tools button');
+  const [play, save] = dialog.querySelectorAll('.tools button');
+  const cancel = dialog.querySelector('.close-editor');
+  const gain = dialog.querySelector('.gain input');
+  const gainLabel = dialog.querySelector('.gain span');
+  let amplifier;
   const [minus, plus, reset, preview] = dialog.querySelectorAll('.zoom-tools button');
   const scale = dialog.querySelector('.scale');
   const ruler = dialog.querySelector('.ruler');
@@ -96,7 +104,11 @@
     const remove = mode.value === 'remove';
     const result = remove ? Number(end.max) - (b - a) : b - a;
     if (result < 0.0499) play.disabled = true;
-    save.disabled = play.disabled || (a === 0 && b === Number(end.max));
+    const db = Number(gain.value);
+    const factor = 10 ** (db / 20);
+    gain.disabled = saving || !buffer;
+    gainLabel.textContent = (db > 0 ? '+' : '') + db + ' dB';
+    save.disabled = play.disabled || (a === 0 && b === Number(end.max) && db === 0);
     mode.disabled = !buffer || saving;
     timer.textContent = '';
     if (!play.disabled) displayTime(0, result);
@@ -139,7 +151,7 @@
       for (let i = first + Math.floor(x * stride); i < limit; i++) {
         peak = Math.max(peak, Math.abs(samples[i]));
       }
-      const h = Math.max(2, peak * height);
+      const h = Math.min(height, Math.max(2, peak * height * factor));
       const selected = x >= left && x <= right;
       pen.fillStyle = selected !== remove ? '#205990' : (remove ? '#bb5044' : '#9aaaba');
       pen.fillRect(x, (height - h) / 2, 1, h);
@@ -213,6 +225,12 @@
     error.textContent = '';
     draw();
   };
+  gain.oninput = () => {
+    const factor = 10 ** (Number(gain.value) / 20);
+    amplifier.gain.setTargetAtTime(factor, context.currentTime, 0.01);
+    draw();
+  };
+
   play.onclick = () => playRanges(segments(), play);
   preview.onclick = () => playRanges([[origin / 1000, (origin + span) / 1000]], preview);
 
@@ -230,7 +248,7 @@
     for (const [from, to] of ranges) {
       const node = context.createBufferSource();
       node.buffer = buffer;
-      node.connect(context.destination);
+      node.connect(amplifier);
       node.start(began + length, from, to - from);
       sources.push(node);
       length += to - from;
@@ -278,6 +296,7 @@
     dialog.querySelector('.caption').textContent = row.querySelector('summary').textContent;
     error.textContent = '…';
     mode.value = 'keep';
+    gain.value = 0;
     start.value = end.value = '';
     buffer = null;
     origin = span = total = 0;
@@ -286,7 +305,20 @@
     request = new AbortController();
     const {signal} = request;
     try {
-      context ??= new AudioContext();
+      if (!context) {
+        context = new AudioContext();
+        amplifier = context.createGain();
+        const limiter = context.createDynamicsCompressor();
+        limiter.threshold.value = -1;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.001;
+        limiter.release.value = 0.05;
+        amplifier.connect(limiter);
+        limiter.connect(context.destination);
+      }
+      amplifier.gain.cancelScheduledValues(context.currentTime);
+      amplifier.gain.value = 1;
       const response = await fetch(audio.src, {signal});
       if (!response.ok) throw Error();
       const decoded = await context.decodeAudioData(await response.arrayBuffer());
@@ -312,7 +344,9 @@
 
   save.onclick = async () => {
     stop();
-    const question = mode.value === 'keep' ? 'Видзны сӧмын бӧрйӧм юкӧнсӧ?' : 'Чышкыны бӧрйӧм юкӧнсӧ?';
+    const full = start.valueAsNumber === 0 && end.valueAsNumber === Number(end.max);
+    let question = full ? 'Видзны аудиоюӧрсӧ?' : 'Видзны сӧмын бӧрйӧм юкӧнсӧ?';
+    if (mode.value === 'remove') question = 'Чышкыны бӧрйӧм юкӧнсӧ?';
     if (saving || !confirm(uiText(question))) return;
     saving = true;
     draw();
@@ -322,6 +356,7 @@
     data.set('action', 'trim_audio');
     data.set('audio_version', version);
     data.set('mode', mode.value);
+    data.set('gain_db', gain.value);
     data.set('start', start.value);
     data.set('end', end.value);
     try {

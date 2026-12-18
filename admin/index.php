@@ -21,11 +21,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $returnStatus = $_POST['return_status'] ?? 'uploaded';
     if (!in_array($returnStatus, ['uploaded', 'approved', 'rejected', 'all'], true)) $returnStatus = 'uploaded';
     $returnPage = max(1, (int)($_POST['return_page'] ?? 1));
-    $anchor = (int)($_POST['recording_id'] ?? 0);
-    if (($_POST['action'] ?? '') === 'delete_audio') {
-        $anchor = (int)($_POST['neighbor'] ?? 0);
+    $target = (int)($_POST['recording_id'] ?? 0);
+    $action = $_POST['action'] ?? '';
+    $leavesList = $action === 'delete_audio'
+        || ($action === 'approve' && in_array($returnStatus, ['rejected', 'uploaded'], true))
+        || ($action === 'reject' && in_array($returnStatus, ['approved', 'uploaded'], true));
+    if ($leavesList) {
+        $target = (int)($_POST['neighbor'] ?? 0);
     }
-    header('Location: index.php?status=' . $returnStatus . '&page=' . $returnPage . '#recording-' . $anchor, true, 303);
+    $fragment = '#recording-' . $target;
+    if (isset($_POST['viewport'])) {
+        $fragment = '#review=' . $target . ',' . (int)$_POST['viewport']
+            . ',' . (int)$_POST['left'] . ',' . (int)$_POST['scroll'];
+    }
+    header('Location: index.php?status=' . $returnStatus . '&page=' . $returnPage . $fragment, true, 303);
     exit;
 }
 
@@ -134,7 +143,12 @@ $dialectLabels = [
   .trim-link { border:0; background:transparent; color:#2b5f9e; cursor:pointer; padding:5px; }
   #trim { border:0; border-radius:12px; width:min(760px,85vw); color:inherit; padding:22px; }
   #trim::backdrop { background:#14203180; }
-  #trim h2 { font-size:18px; margin:0 0 12px; }
+  #trim h2 { font-size:18px; margin:0 36px 12px 0; }
+  #trim .close-editor { position:absolute; top:10px; right:10px; background:transparent; color:#41536a; font-size:26px; width:40px; height:40px; padding:0; }
+  #trim .close-editor:hover { background:#e9eff7; }
+  #trim .gain { display:flex; align-items:center; gap:10px; margin-top:14px; }
+  #trim .gain input { flex:1; min-width:60px; padding:0; accent-color:#2b5f9e; }
+  #trim .gain span { font-variant-numeric:tabular-nums; min-width:56px; text-align:right; }
   #trim .zoom-tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
   #trim .zoom-tools button { min-width:38px; min-height:36px; background:#e9eff7; color:#204870; font-weight:600; }
   #trim .zoom-tools button:nth-child(-n+2) { font-size:18px; }
@@ -217,6 +231,7 @@ $dialectLabels = [
     <td><?= e(admin_time($r['created_ts'])) ?></td>
     <td>
         <form method="post" class="review">
+          <input type="hidden" name="neighbor" value="<?=(int)($rows[$i+1]['id'] ?? $rows[$i-1]['id'] ?? 0)?>">
           <input type="hidden" name="audio_version" value="<?=audio_version($r)?>">
           <input type="hidden" name="csrf" value="<?= e($adminCsrf) ?>">
           <input type="hidden" name="recording_id" value="<?= (int)$r['id'] ?>">
@@ -224,7 +239,6 @@ $dialectLabels = [
           <input type="hidden" name="return_page" value="<?=$page?>">
           <button class="btn ok" name="action" value="approve"><?=e(ui_text('Лӧсялӧ'))?></button>
           <?php if ($onlyStatus === 'rejected'): ?>
-            <input type="hidden" name="neighbor" value="<?=(int)($rows[$i+1]['id'] ?? $rows[$i-1]['id'] ?? 0)?>">
             <button class="btn rej" name="action" value="delete_audio" disabled><?=e(ui_text('Чышкыны'))?></button>
           <?php else: ?>
             <button class="btn rej" name="action" value="reject"><?=e(ui_text('Оз лӧсяв'))?></button>
@@ -239,6 +253,39 @@ $dialectLabels = [
 <script>
 const uiOverrides = <?=json_encode((object)ui_overrides(), JSON_HEX_TAG|JSON_INVALID_UTF8_SUBSTITUTE)?>;
 const uiText = text => uiOverrides[text] ?? text;
+
+// Restore the next row at the old row's height even if new recordings arrived.
+document.addEventListener('submit', event => {
+  const form = event.target;
+  if (!form.matches('.review')) return;
+  const row = form.closest('tr');
+  const status = form.elements.return_status.value;
+  const action = event.submitter?.value;
+  const leaves = action === 'delete_audio' ||
+    (status !== 'all' && status !== (action === 'approve' ? 'approved' : 'rejected'));
+  const anchor = leaves && !row.nextElementSibling ? row.previousElementSibling : row;
+  const fields = {
+    viewport: Math.round(anchor.getBoundingClientRect().top),
+    left: Math.round(window.scrollX),
+    scroll: Math.round(window.scrollY)
+  };
+  for (const [name, value] of Object.entries(fields)) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value;
+    form.append(input);
+  }
+});
+
+const position = location.hash.match(/^#review=(\d+),(-?\d+),(\d+),(\d+)$/);
+if (position) {
+  const [, id, top, left, scroll] = position.map(Number);
+  const target = document.getElementById('recording-' + id);
+  const y = target ? window.scrollY + target.getBoundingClientRect().top - top : scroll;
+  history.replaceState(null, '', location.pathname + location.search);
+  window.scrollTo(left, id === 0 ? document.body.scrollHeight : y);
+}
 
 document.querySelectorAll('.edit-text').forEach(editor => {
   editor.addEventListener('toggle', () => {
