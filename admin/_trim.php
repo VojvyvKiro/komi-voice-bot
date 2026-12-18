@@ -19,12 +19,17 @@
     <select aria-label="<?=e(ui_text('Лӧсьӧдны'))?>">
       <option value="keep"><?=e(ui_text('Кольны бӧрйӧм юкӧнсӧ'))?></option>
       <option value="remove"><?=e(ui_text('Чышкыны бӧрйӧм юкӧнсӧ'))?></option>
+      <option value="pause"><?=e(ui_text('Содтыны пауза'))?></option>
     </select>
     <output></output>
   </div>
-  <div class="tools">
+  <div class="tools bounds">
     <label><?=e(ui_text('Заводитчӧм'))?> <input type="number" min="0" step="0.001" required> <?=e(ui_text('сек.'))?></label>
     <label><?=e(ui_text('Пом'))?> <input type="number" min="0" step="0.001" required> <?=e(ui_text('сек.'))?></label>
+  </div>
+  <div class="tools pause-fields" hidden>
+    <label><?=e(ui_text('Паузалӧн места'))?> <input type="number" min="0" step="0.001" required> <?=e(ui_text('сек.'))?></label>
+    <label><?=e(ui_text('Паузалӧн кузьта'))?> <input type="number" min="0.01" max="5" step="0.01" value="0.30" required> <?=e(ui_text('сек.'))?></label>
   </div>
   <label class="gain"><?=e(ui_text('Горалуныс'))?>
     <input type="range" min="0" max="24" step="1" value="0">
@@ -41,7 +46,9 @@
   const dialog = document.querySelector('#trim');
   const canvas = dialog.querySelector('canvas');
   const pen = canvas.getContext('2d');
-  const [start, end] = dialog.querySelectorAll('input[type=number]');
+  const [start, end, point, pause] = dialog.querySelectorAll('input[type=number]');
+  const bounds = dialog.querySelector('.bounds');
+  const pauseFields = dialog.querySelector('.pause-fields');
   const [play, save] = dialog.querySelectorAll('.tools button');
   const cancel = dialog.querySelector('.close-editor');
   const gain = dialog.querySelector('.gain input');
@@ -70,7 +77,16 @@
     });
   });
 
+  // Each interval uses source time. The silent interval pins the cursor at the splice.
+  function pauseSegments(from, to) {
+    const at = Math.min(point.valueAsNumber, buffer.duration);
+    if (at < from || at > to) return [[from, to]];
+    return [[from, at], [at, at + pause.valueAsNumber, true], [at, to]]
+      .filter(([x, y]) => y > x);
+  }
+
   function segments() {
+    if (mode.value === 'pause') return pauseSegments(0, buffer.duration);
     const a = start.valueAsNumber;
     const b = end.valueAsNumber;
     const duration = buffer.duration;
@@ -100,25 +116,35 @@
     const b = end.valueAsNumber;
     pen.fillStyle = '#edf1f6';
     pen.fillRect(0, 0, width, height);
-    play.disabled = !buffer || saving || a < 0 || b > Number(end.max) || !(b > a);
+    const inserting = mode.value === 'pause';
+    bounds.hidden = inserting;
+    pauseFields.hidden = !inserting;
     const remove = mode.value === 'remove';
-    const result = remove ? Number(end.max) - (b - a) : b - a;
+    let result = remove ? Number(end.max) - (b - a) : b - a;
+    play.disabled = !buffer || saving;
+    if (inserting) {
+      result = total / 1000 + pause.valueAsNumber;
+      play.disabled ||= !point.validity.valid || !pause.validity.valid;
+    } else {
+      play.disabled ||= a < 0 || b > Number(end.max) || !(b > a);
+    }
     if (result < 0.0499) play.disabled = true;
     const db = Number(gain.value);
     const factor = 10 ** (db / 20);
     gain.disabled = saving || !buffer;
     gainLabel.textContent = (db > 0 ? '+' : '') + db + ' dB';
-    save.disabled = play.disabled || (a === 0 && b === Number(end.max) && db === 0);
+    save.disabled = play.disabled || (!inserting && a === 0 && b === Number(end.max) && db === 0);
     mode.disabled = !buffer || saving;
     timer.textContent = '';
     if (!play.disabled) displayTime(0, result);
-    start.disabled = end.disabled = saving || !buffer;
+    start.disabled = end.disabled = saving || !buffer || inserting;
+    point.disabled = pause.disabled = saving || !buffer || !inserting;
     cancel.disabled = saving;
     minus.disabled = reset.disabled = saving || span >= total;
     plus.disabled = saving || span <= 100;
     pan.hidden = span >= total;
     pan.disabled = saving;
-    preview.disabled = saving || !buffer;
+    preview.disabled = saving || !buffer || (inserting && play.disabled);
     if (!buffer) {
       ruler.textContent = scale.textContent = '';
       return;
@@ -134,8 +160,8 @@
     }
     ruler.replaceChildren(...ticks);
     const samples = buffer.getChannelData(0);
-    const left = width * (a * 1000 - origin) / span;
-    const right = width * (b * 1000 - origin) / span;
+    const left = inserting ? 0 : width * (a * 1000 - origin) / span;
+    const right = inserting ? width : width * (b * 1000 - origin) / span;
     const first = Math.floor(origin * buffer.sampleRate / 1000);
     const last = origin + span === total ? samples.length : Math.floor((origin + span) * buffer.sampleRate / 1000);
     const stride = (last - first) / width;
@@ -156,6 +182,13 @@
       pen.fillStyle = selected !== remove ? '#205990' : (remove ? '#bb5044' : '#9aaaba');
       pen.fillRect(x, (height - h) / 2, 1, h);
     }
+    if (inserting) {
+      const x = width * (point.valueAsNumber * 1000 - origin) / span;
+      pen.fillStyle = '#ae5000';
+      pen.fillRect(x - 4, 0, 8, height);
+      pen.fillRect(x - 12, 0, 24, 14);
+      return;
+    }
     pen.fillStyle = '#104579';
     for (const x of [left, right]) pen.fillRect(x - 4, 0, 8, height);
   }
@@ -169,8 +202,9 @@
   function zoom(factor, fraction) {
     if (!buffer || saving) return;
     const size = Math.min(total, Math.max(100, Math.round(span * factor)));
-    const middle = (start.valueAsNumber + end.valueAsNumber) * 500;
-    if (fraction === undefined && factor < 1 && (end.value - start.value) * 1000 < span && middle >= origin && middle <= origin + span) {
+    const inserting = mode.value === 'pause';
+    const middle = inserting ? point.valueAsNumber * 1000 : (start.valueAsNumber + end.valueAsNumber) * 500;
+    if (fraction === undefined && factor < 1 && (inserting || (end.value - start.value) * 1000 < span) && middle >= origin && middle <= origin + span) {
       setView(middle - size / 2, size);
     } else {
       setView(origin + (span - size) * (fraction ?? 0.5), size);
@@ -197,6 +231,15 @@
       if (event.button !== 0) return;
       canvas.setPointerCapture(event.pointerId);
       stop();
+    } else if (!canvas.hasPointerCapture(event.pointerId)) {
+      return;
+    }
+    if (mode.value === 'pause') {
+      point.value = time / 1000;
+      draw();
+      return;
+    }
+    if (event.type === 'pointerdown') {
       pointerX = event.clientX;
       anchor = time;
       const a = Math.abs(time - start.value * 1000);
@@ -204,7 +247,6 @@
       handle = Math.min(a, b) * box.width / span <= 10 ? (a <= b ? start : end) : null;
       return;
     }
-    if (!canvas.hasPointerCapture(event.pointerId)) return;
     if (!handle && Math.abs(event.clientX - pointerX) < 2) {
       if (event.type !== 'pointerup') return;
       handle = Math.abs(time - start.value * 1000) <= Math.abs(time - end.value * 1000) ? start : end;
@@ -220,7 +262,14 @@
     draw();
   }
   canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = move;
-  mode.onchange = start.oninput = end.oninput = () => {
+  mode.onchange = () => {
+    const ms = point.valueAsNumber * 1000;
+    if (mode.value === 'pause' && !(ms >= origin && ms <= origin + span)) {
+      point.value = Math.round(origin + span / 2) / 1000;
+    }
+    point.oninput();
+  };
+  point.oninput = pause.oninput = start.oninput = end.oninput = () => {
     stop();
     error.textContent = '';
     draw();
@@ -232,7 +281,11 @@
   };
 
   play.onclick = () => playRanges(segments(), play);
-  preview.onclick = () => playRanges([[origin / 1000, (origin + span) / 1000]], preview);
+  preview.onclick = () => {
+    const from = origin / 1000;
+    const to = Math.min(buffer.duration, (origin + span) / 1000);
+    playRanges(mode.value === 'pause' ? pauseSegments(from, to) : [[from, to]], preview);
+  };
 
   function playRanges(ranges, button) {
     if (sources.length) {
@@ -245,11 +298,13 @@
     context.resume();
     const began = context.currentTime;
     let length = 0;
-    for (const [from, to] of ranges) {
+    for (const [from, to, silent] of ranges) {
       const node = context.createBufferSource();
-      node.buffer = buffer;
+      node.buffer = silent
+        ? context.createBuffer(1, Math.round((to - from) * context.sampleRate), context.sampleRate)
+        : buffer;
       node.connect(amplifier);
-      node.start(began + length, from, to - from);
+      node.start(began + length, silent ? 0 : from, to - from);
       sources.push(node);
       length += to - from;
     }
@@ -262,9 +317,10 @@
     function tick() {
       const elapsed = Math.min(length, context.currentTime - began);
       let offset = elapsed;
-      for (const [from, to] of ranges) {
-        if (offset < to - from || to === ranges.at(-1)[1]) {
-          const position = (from + offset) * 1000;
+      for (const range of ranges) {
+        const [from, to, silent] = range;
+        if (offset < to - from || range === ranges.at(-1)) {
+          const position = (silent ? from : from + offset) * 1000;
           if (position < origin || position > origin + span) {
             setView(position - span * 0.1, span);
           }
@@ -325,6 +381,9 @@
       if (signal.aborted) return;
       buffer = decoded;
       span = total = Math.round(decoded.duration * 1000);
+      point.max = decoded.duration.toFixed(3);
+      point.value = (decoded.duration / 2).toFixed(3);
+      pause.value = '0.30';
       start.value = 0;
       start.max = end.max = end.value = decoded.duration.toFixed(3);
       error.textContent = '';
@@ -347,6 +406,7 @@
     const full = start.valueAsNumber === 0 && end.valueAsNumber === Number(end.max);
     let question = full ? 'Видзны аудиоюӧрсӧ?' : 'Видзны сӧмын бӧрйӧм юкӧнсӧ?';
     if (mode.value === 'remove') question = 'Чышкыны бӧрйӧм юкӧнсӧ?';
+    if (mode.value === 'pause') question = 'Содтыны пауза?';
     if (saving || !confirm(uiText(question))) return;
     saving = true;
     draw();
@@ -357,8 +417,14 @@
     data.set('audio_version', version);
     data.set('mode', mode.value);
     data.set('gain_db', gain.value);
-    data.set('start', start.value);
-    data.set('end', end.value);
+    if (mode.value === 'pause') {
+      data.set('start', point.value);
+      data.set('end', point.value);
+      data.set('pause_ms', Math.round(pause.valueAsNumber * 1000));
+    } else {
+      data.set('start', start.value);
+      data.set('end', end.value);
+    }
     try {
       const response = await fetch('index.php', {method:'POST', body:data});
       if (!response.ok) throw Error(String(response.status));

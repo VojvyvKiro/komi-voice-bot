@@ -162,6 +162,7 @@ $dialectLabels = [
   #trim canvas { display:block; width:100%; height:150px; cursor:crosshair; touch-action:none; }
   #trim .pan { width:100%; margin:6px 0 0; padding:0; accent-color:#2b5f9e; }
   #trim input { width:86px; padding:5px; }
+  #trim .tools[hidden] { display:none; }
   #trim .tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
   #trim [role=alert] { color:#a22; }
   #trim button:disabled { opacity:.5; }

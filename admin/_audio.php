@@ -61,14 +61,19 @@ function audio_duration(string $path): float
     return $duration;
 }
 
-function audio_filter(float $start, float $end, float $duration, string $mode): string
+function audio_filter(float $start, float $end, float $duration, string $mode, int $pauseMs = 0): string
 {
-    $ranges = $mode === 'remove' ? [[0, $start], [$end, $duration]] : [[$start, $end]];
+    if ($mode === 'pause') {
+        if ($start == 0) return "[0:a:0]adelay={$pauseMs}:all=1[out]";
+        if ($start >= $duration) return "[0:a:0]apad=pad_dur={$pauseMs}ms[out]";
+    }
+    $ranges = $mode === 'keep' ? [[$start, $end]] : [[0, $start], [$end, $duration]];
     $parts = [];
     foreach ($ranges as [$from, $to]) {
         if ($to <= $from) continue;
         $parts[] = sprintf('atrim=start=%.6F:end=%.6F,asetpts=N/SR/TB', $from, $to);
     }
+    if ($mode === 'pause') $parts[1] .= ",adelay={$pauseMs}:all=1";
     if (count($parts) === 1) return '[0:a:0]' . $parts[0] . '[out]';
     return '[0:a:0]asplit=2[first][last];[first]' . $parts[0] . '[a];[last]' . $parts[1]
         . '[b];[a][b]concat=n=2:v=0:a=1[out]';
@@ -97,20 +102,29 @@ function audio_delete(int $id, string $version): void
     audio_cleanup($file);
 }
 
-function audio_trim(int $id, string $version, float $start, float $end, string $mode, int $gainDb = 0): array
+function audio_trim(int $id, string $version, float $start, float $end, string $mode, int $gainDb = 0, int $pauseMs = 0): array
 {
     $row = audio_recording($id, $version);
     $input = audio_path($row['file']);
     $duration = audio_duration($input);
-    if ($gainDb < 0 || $gainDb > 24 || !in_array($mode, ['keep', 'remove'], true) || !is_finite($start) || !is_finite($end)
+    if ($gainDb < 0 || $gainDb > 24 || !in_array($mode, ['keep', 'remove', 'pause'], true) || !is_finite($start) || !is_finite($end)
         || $start < 0 || $end > $duration + 0.05) {
         throw new InvalidArgumentException('Invalid interval');
     }
-    if ($end >= round($duration, 3)) $end = $duration;
-    $selected = $end - $start;
-    $expected = $mode === 'remove' ? $duration - $selected : $selected;
-    if ($selected <= 0 || $expected < 0.0499 || ($expected >= $duration && $gainDb === 0)) {
-        throw new InvalidArgumentException('Invalid interval');
+    if ($mode === 'pause') {
+        if ($pauseMs < 10 || $pauseMs > 5000 || $start > round($duration, 3)) {
+            throw new InvalidArgumentException('Invalid pause');
+        }
+        if ($start >= round($duration, 3)) $start = $duration;
+        $end = $start;
+        $expected = $duration + $pauseMs / 1000;
+    } else {
+        if ($end >= round($duration, 3)) $end = $duration;
+        $selected = $end - $start;
+        $expected = $mode === 'remove' ? $duration - $selected : $selected;
+        if ($selected <= 0 || $expected < 0.0499 || ($expected >= $duration && $gainDb === 0)) {
+            throw new InvalidArgumentException('Invalid interval');
+        }
     }
     $directory = dirname($input);
     if (!is_writable($directory)) $directory = realpath(UPLOAD_DIR);
@@ -121,7 +135,7 @@ function audio_trim(int $id, string $version, float $start, float $end, string $
     $output = $directory . '/' . $name;
     $file = substr($output, strlen(realpath(UPLOAD_DIR)) + 1);
     try {
-        $filter = audio_filter($start, $end, $duration, $mode);
+        $filter = audio_filter($start, $end, $duration, $mode, $pauseMs);
         $outputLabel = '[out]';
         if ($gainDb > 0) {
             $filter .= ";[out]volume={$gainDb}dB,alimiter=limit=0.89:level=0:latency=1[boosted]";

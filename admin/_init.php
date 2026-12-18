@@ -59,8 +59,9 @@ function admin_action_review(): void
             $end = filter_input(INPUT_POST, 'end', FILTER_VALIDATE_FLOAT);
             if (!is_float($start) || !is_float($end)) throw new InvalidArgumentException();
             $gainDb = filter_var($_POST['gain_db'] ?? 0, FILTER_VALIDATE_INT);
-            if ($gainDb === false) throw new InvalidArgumentException();
-            $result = audio_trim($id, $version, $start, $end, (string)($_POST['mode'] ?? 'keep'), $gainDb);
+            $pauseMs = filter_var($_POST['pause_ms'] ?? 0, FILTER_VALIDATE_INT);
+            if ($gainDb === false || $pauseMs === false) throw new InvalidArgumentException();
+            $result = audio_trim($id, $version, $start, $end, (string)($_POST['mode'] ?? 'keep'), $gainDb, $pauseMs);
             header('Content-Type: application/json');
             echo json_encode($result, JSON_THROW_ON_ERROR);
             exit;
